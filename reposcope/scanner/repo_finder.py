@@ -21,31 +21,38 @@ class RepoFinder:
         self.root_path = Path(root_path).resolve()
         self.max_depth = max_depth
     
-    def find_repositories(self) -> List[Dict[str, str]]:
+    def find_repositories(self, progress_callback=None) -> List[Dict[str, str]]:
         """
         Find all Git repositories under the root path.
+        
+        Args:
+            progress_callback: Optional callback function(current_path, repos_found)
         
         Returns:
             List of dictionaries containing repository information
         """
         repos = []
+        self.dirs_scanned = 0
         
         # Check if root path itself is a repo
         if self._is_git_repo(self.root_path):
             repos.append(self._get_repo_info(self.root_path))
+            if progress_callback:
+                progress_callback(str(self.root_path), len(repos))
         else:
             # Recursively search for repos
-            repos = self._search_directory(self.root_path, depth=0)
+            repos = self._search_directory(self.root_path, depth=0, progress_callback=progress_callback)
         
         return repos
     
-    def _search_directory(self, directory: Path, depth: int) -> List[Dict[str, str]]:
+    def _search_directory(self, directory: Path, depth: int, progress_callback=None) -> List[Dict[str, str]]:
         """
         Recursively search directory for Git repositories.
         
         Args:
             directory: Directory to search
             depth: Current recursion depth
+            progress_callback: Optional callback function(current_path, repos_found)
             
         Returns:
             List of repository information dictionaries
@@ -60,6 +67,11 @@ class RepoFinder:
                 if not item.is_dir():
                     continue
                 
+                # Update progress
+                self.dirs_scanned += 1
+                if progress_callback and self.dirs_scanned % 10 == 0:  # Update every 10 dirs
+                    progress_callback(str(item), len(repos))
+                
                 # Skip hidden directories except .git
                 if item.name.startswith('.') and item.name != '.git':
                     continue
@@ -71,11 +83,13 @@ class RepoFinder:
                 # Check if this directory is a Git repo
                 if self._is_git_repo(item):
                     repos.append(self._get_repo_info(item))
+                    if progress_callback:
+                        progress_callback(str(item), len(repos))
                     # Don't search inside a repo
                     continue
                 
                 # Recursively search subdirectories
-                repos.extend(self._search_directory(item, depth + 1))
+                repos.extend(self._search_directory(item, depth + 1, progress_callback))
                 
         except PermissionError:
             # Skip directories we can't access

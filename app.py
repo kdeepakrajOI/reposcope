@@ -89,6 +89,12 @@ def main():
         st.session_state.scan_complete = False
     if 'current_page' not in st.session_state:
         st.session_state.current_page = "🏠 Home"
+    if 'scanning_in_progress' not in st.session_state:
+        st.session_state.scanning_in_progress = False
+    if 'cancel_scan' not in st.session_state:
+        st.session_state.cancel_scan = False
+    if 'scan_paused' not in st.session_state:
+        st.session_state.scan_paused = False
     
     # Check if we need to navigate from button click
     if 'navigate_to' in st.session_state and st.session_state.navigate_to:
@@ -216,21 +222,72 @@ def show_local_scan_page():
         )
     
     # Scan button
-    if st.button("🚀 Start Scanning", type="primary", key="start_local_scan"):
-        if not scan_path or not Path(scan_path).exists():
-            st.error("❌ Please enter a valid directory path!")
-            return
-        
+    scan_button_disabled = st.session_state.get('scanning_in_progress', False)
+    
+    col_btn1, col_btn2, col_btn3 = st.columns([1, 1, 3])
+    
+    with col_btn1:
+        if st.button("🚀 Start Scanning", type="primary", key="start_local_scan", disabled=scan_button_disabled):
+            if not scan_path or not Path(scan_path).exists():
+                st.error("❌ Please enter a valid directory path!")
+                return
+            
+            # Set scanning flag
+            st.session_state.scanning_in_progress = True
+            st.session_state.cancel_scan = False
+            st.session_state.scan_paused = False
+            st.rerun()
+    
+    with col_btn2:
+        if st.session_state.get('scanning_in_progress', False):
+            if st.session_state.get('scan_paused', False):
+                if st.button("▶️ Resume", type="secondary", key="resume_local_scan"):
+                    st.session_state.scan_paused = False
+                    st.info("🔄 Resuming scan...")
+                    st.rerun()
+            else:
+                if st.button("⏸️ Pause", type="secondary", key="pause_local_scan"):
+                    st.session_state.scan_paused = True
+                    st.warning("⏸️ Scan paused")
+                    st.rerun()
+    
+    with col_btn3:
+        if st.session_state.get('scanning_in_progress', False):
+            if st.button("🛑 Cancel", type="secondary", key="cancel_local_scan"):
+                st.session_state.cancel_scan = True
+                st.session_state.scanning_in_progress = False
+                st.session_state.scan_paused = False
+                st.warning("⚠️ Scan cancelled by user")
+                st.rerun()
+    
+    # Perform scan if flag is set
+    if st.session_state.get('scanning_in_progress', False):
         try:
+            st.info("🔄 Scanning in progress... Please wait.")
             catalog_data = scan_local_repositories(scan_path, max_depth)
+            
+            # Check if cancelled
+            if st.session_state.get('cancel_scan', False):
+                st.session_state.scanning_in_progress = False
+                st.session_state.cancel_scan = False
+                st.warning("⚠️ Scan cancelled")
+                return
+            
             st.session_state.catalog_data = catalog_data
             st.session_state.scan_complete = True
+            st.session_state.scanning_in_progress = False
             st.success(f"✅ Scan complete! Found {len(catalog_data['repositories'])} repositories.")
             
             # Export files
             export_results(catalog_data, export_format, "local")
             
+        except InterruptedError as e:
+            st.session_state.scanning_in_progress = False
+            st.session_state.cancel_scan = False
+            st.warning(f"⚠️ {str(e)}")
         except Exception as e:
+            st.session_state.scanning_in_progress = False
+            st.session_state.cancel_scan = False
             st.error(f"❌ Error during scanning: {e}")
             import traceback
             st.code(traceback.format_exc())
@@ -293,30 +350,84 @@ def show_github_scan_page():
         verbose = st.checkbox("Verbose output", value=False)
     
     # Scan button
-    if st.button("🚀 Start Scanning", type="primary", key="start_github_scan"):
-        if not target:
-            st.error("❌ Please enter a target to scan!")
-            return
+    scan_button_disabled = st.session_state.get('scanning_in_progress', False)
+    
+    col_btn1, col_btn2 = st.columns([1, 4])
+    
+    with col_btn1:
+        if st.button("🚀 Start Scanning", type="primary", key="start_github_scan", disabled=scan_button_disabled):
+            if not target:
+                st.error("❌ Please enter a target to scan!")
+                return
+            
+            # Set scanning flag
+            st.session_state.scanning_in_progress = True
+            st.session_state.cancel_scan = False
+            st.session_state.github_scan_params = {
+                'scan_type': scan_type.lower(),
+                'target': target,
+                'github_token': github_token if github_token else None,
+                'verbose': verbose,
+                'export_format': export_format
+            }
+            st.rerun()
+    
+    with col_btn2:
+        if st.session_state.get('scanning_in_progress', False):
+            if st.button("🛑 Cancel Scan", type="secondary", key="cancel_github_scan"):
+                st.session_state.cancel_scan = True
+                st.session_state.scanning_in_progress = False
+                if 'github_scan_params' in st.session_state:
+                    del st.session_state.github_scan_params
+                st.warning("⚠️ Scan cancelled by user")
+                st.rerun()
+    
+    # Perform scan if flag is set
+    if st.session_state.get('scanning_in_progress', False) and 'github_scan_params' in st.session_state:
+        params = st.session_state.github_scan_params
         
         try:
+            st.info("🔄 Scanning GitHub repositories... Please wait.")
             catalog_data = scan_github_repositories(
-                scan_type.lower(),
-                target,
-                github_token if github_token else None,
-                verbose
+                params['scan_type'],
+                params['target'],
+                params['github_token'],
+                params['verbose']
             )
+            
+            # Check if cancelled
+            if st.session_state.get('cancel_scan', False):
+                st.session_state.scanning_in_progress = False
+                st.session_state.cancel_scan = False
+                if 'github_scan_params' in st.session_state:
+                    del st.session_state.github_scan_params
+                st.warning("⚠️ Scan cancelled")
+                return
+            
             st.session_state.catalog_data = catalog_data
             st.session_state.scan_complete = True
+            st.session_state.scanning_in_progress = False
+            del st.session_state.github_scan_params
             st.success(f"✅ Scan complete! Found {len(catalog_data['repositories'])} repositories.")
             
             # Export files
-            export_results(catalog_data, export_format, "github")
+            export_results(catalog_data, params['export_format'], "github")
             
+        except InterruptedError as e:
+            st.session_state.scanning_in_progress = False
+            st.session_state.cancel_scan = False
+            if 'github_scan_params' in st.session_state:
+                del st.session_state.github_scan_params
+            st.warning(f"⚠️ {str(e)}")
         except Exception as e:
-                st.error(f"❌ Error during scanning: {e}")
-                if verbose:
-                    import traceback
-                    st.code(traceback.format_exc())
+            st.session_state.scanning_in_progress = False
+            st.session_state.cancel_scan = False
+            if 'github_scan_params' in st.session_state:
+                del st.session_state.github_scan_params
+            st.error(f"❌ Error during scanning: {e}")
+            if params.get('verbose', False):
+                import traceback
+                st.code(traceback.format_exc())
 
 
 def show_results_page():
@@ -361,13 +472,21 @@ def scan_local_repositories(path: str, max_depth: int):
     progress_bar = st.progress(0)
     status_text = st.empty()
     
-    # Find repositories
-    status_text.text("Finding repositories...")
+    # Find repositories with progress updates
+    status_text.text("🔍 Finding repositories...")
     finder = RepoFinder(path, max_depth)
-    repos = finder.find_repositories()
+    
+    def update_finding_progress(current_path, repos_found):
+        """Update UI during repository finding."""
+        shortened_path = str(Path(current_path).name)
+        status_text.text(f"🔍 Searching: {shortened_path}... (Found: {repos_found} repos)")
+    
+    repos = finder.find_repositories(progress_callback=update_finding_progress)
     
     if not repos:
         raise ValueError("No Git repositories found in the specified path")
+    
+    status_text.text(f"✅ Found {len(repos)} repositories. Starting scan...")
     
     # Initialize security scanners
     vuln_scanner = VulnerabilityScanner()
@@ -384,6 +503,23 @@ def scan_local_repositories(path: str, max_depth: int):
     }
     
     for i, repo_info in enumerate(repos):
+        # Check for cancellation
+        if st.session_state.get('cancel_scan', False):
+            progress_bar.empty()
+            status_text.empty()
+            raise InterruptedError("Scan cancelled by user")
+        
+        # Wait while paused
+        while st.session_state.get('scan_paused', False):
+            status_text.text(f"⏸️ Paused at: {repo_info['name']} ({i+1}/{len(repos)})")
+            import time
+            time.sleep(0.5)
+            # Check if cancelled during pause
+            if st.session_state.get('cancel_scan', False):
+                progress_bar.empty()
+                status_text.empty()
+                raise InterruptedError("Scan cancelled by user")
+        
         progress = (i + 1) / len(repos)
         progress_bar.progress(progress)
         status_text.text(f"Scanning: {repo_info['name']} ({i+1}/{len(repos)})")

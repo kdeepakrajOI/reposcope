@@ -8,6 +8,13 @@ fileWatcherType = "none"
 enableCORS = false
 enableXsrfProtection = true
 
+[client]
+showErrorDetails = false
+toolbarMode = "minimal"
+
+[runner]
+fastReruns = true
+
 [browser]
 gatherUsageStats = false
 serverAddress = "localhost"
