@@ -221,6 +221,17 @@ def show_local_scan_page():
             default=["JSON", "HTML"]
         )
     
+    # Security scanning option
+    st.markdown("### 🔒 Security Analysis (Optional)")
+    enable_security_scan = st.checkbox(
+        "Enable security & license scanning",
+        value=False,
+        help="Includes license detection, vulnerability scanning (OSV.dev), and SBOM generation. ⚠️ This is SLOW (adds 5-10 min for many repos)"
+    )
+    
+    if enable_security_scan:
+        st.info("ℹ️ Security scanning will query external APIs (OSV.dev, npm registry, PyPI) - expect longer scan times.")
+    
     # Scan button
     scan_button_disabled = st.session_state.get('scanning_in_progress', False)
     
@@ -236,6 +247,7 @@ def show_local_scan_page():
             st.session_state.scanning_in_progress = True
             st.session_state.cancel_scan = False
             st.session_state.scan_paused = False
+            st.session_state.enable_security = enable_security_scan
             st.rerun()
     
     with col_btn2:
@@ -264,7 +276,8 @@ def show_local_scan_page():
     if st.session_state.get('scanning_in_progress', False):
         try:
             st.info("🔄 Scanning in progress... Please wait.")
-            catalog_data = scan_local_repositories(scan_path, max_depth)
+            enable_security = st.session_state.get('enable_security', False)
+            catalog_data = scan_local_repositories(scan_path, max_depth, enable_security)
             
             # Check if cancelled
             if st.session_state.get('cancel_scan', False):
@@ -467,8 +480,14 @@ def show_results_page():
         show_metrics_charts(repos)
 
 
-def scan_local_repositories(path: str, max_depth: int):
-    """Scan local repositories."""
+def scan_local_repositories(path: str, max_depth: int, enable_security: bool = False):
+    """Scan local repositories.
+    
+    Args:
+        path: Path to scan
+        max_depth: Maximum directory depth
+        enable_security: Whether to run security/license scanning
+    """
     progress_bar = st.progress(0)
     status_text = st.empty()
     
@@ -488,8 +507,11 @@ def scan_local_repositories(path: str, max_depth: int):
     
     status_text.text(f"✅ Found {len(repos)} repositories. Starting scan...")
     
-    # Initialize security scanners
-    vuln_scanner = VulnerabilityScanner()
+    # Initialize security scanners only if needed
+    if enable_security:
+        vuln_scanner = VulnerabilityScanner()
+    else:
+        vuln_scanner = None
     
     # Scan each repository
     catalog_data = {
@@ -540,23 +562,34 @@ def scan_local_repositories(path: str, max_depth: int):
         metrics_calc = MetricsCalculator(repo_path)
         metrics = metrics_calc.calculate_metrics()
         
-        # Security Analysis (NEW)
-        status_text.text(f"Security scan: {repo_info['name']} ({i+1}/{len(repos)})")
-        
-        # License detection
-        license_detector = LicenseDetector(repo_path)
-        repo_license = license_detector.detect_repo_license()
-        dep_licenses = license_detector.get_dependency_licenses(dependencies)
-        license_summary = license_detector.get_license_summary(repo_license, dep_licenses)
-        
-        # Vulnerability scanning
-        vulnerabilities = vuln_scanner.scan_dependencies(dependencies)
-        security_report = vuln_scanner.generate_security_report(vulnerabilities)
-        
-        # Transitive dependencies from lockfiles
-        lockfile_parser = LockfileParser(repo_path)
-        lockfile_deps = lockfile_parser.parse_all_lockfiles()
-        dep_stats = lockfile_parser.get_dependency_stats(lockfile_deps)
+        # Security Analysis (Optional)
+        if enable_security:
+            status_text.text(f"Security scan: {repo_info['name']} ({i+1}/{len(repos)})")
+            
+            # License detection
+            license_detector = LicenseDetector(repo_path)
+            repo_license = license_detector.detect_repo_license()
+            dep_licenses = license_detector.get_dependency_licenses(dependencies)
+            license_summary = license_detector.get_license_summary(repo_license, dep_licenses)
+            
+            # Vulnerability scanning
+            vulnerabilities = vuln_scanner.scan_dependencies(dependencies)
+            security_report = vuln_scanner.generate_security_report(vulnerabilities)
+            
+            # Transitive dependencies from lockfiles
+            lockfile_parser = LockfileParser(repo_path)
+            lockfile_deps = lockfile_parser.parse_all_lockfiles()
+            dep_stats = lockfile_parser.get_dependency_stats(lockfile_deps)
+            
+            security_data = {
+                'license': license_summary,
+                'vulnerabilities': vulnerabilities,
+                'security_report': security_report,
+                'lockfile_dependencies': lockfile_deps,
+                'dependency_stats': dep_stats
+            }
+        else:
+            security_data = None
         
         repo_data = {
             'name': repo_info['name'],
@@ -571,16 +604,12 @@ def scan_local_repositories(path: str, max_depth: int):
                 'has_git': repo_info.get('has_git', False),
                 'current_branch': repo_info.get('current_branch', ''),
                 'last_commit_date': repo_info.get('last_commit_date', ''),
-            },
-            # NEW: Security data
-            'security': {
-                'license': license_summary,
-                'vulnerabilities': vulnerabilities,
-                'security_report': security_report,
-                'lockfile_dependencies': lockfile_deps,
-                'dependency_stats': dep_stats
             }
         }
+        
+        # Add security data only if enabled
+        if security_data:
+            repo_data['security'] = security_data
         
         catalog_data['repositories'].append(repo_data)
     
