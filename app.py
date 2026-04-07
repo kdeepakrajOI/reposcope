@@ -31,7 +31,7 @@ from reposcope.persistence.workspace_manager import WorkspaceManager
 # Page configuration
 st.set_page_config(
     page_title="RepoScope - One Identity Software Catalog",
-    page_icon="🔍",
+    page_icon="",
     layout="wide",
     initial_sidebar_state="expanded"
 )
@@ -294,20 +294,18 @@ st.markdown("""
 def main():
     """Main application entry point."""
     
-    # Header with One Identity Branding
-    col_logo, col_title = st.columns([1, 5])
-    
-    with col_logo:
+    # Clean centered header
+    col1, col2, col3 = st.columns([1, 2, 1])
+    with col2:
         logo_path = Path(__file__).parent / "assets" / "oneidentity-logo.png"
         if logo_path.exists():
-            st.image(str(logo_path), width=180)
+            st.image(str(logo_path), use_column_width=True)
+        st.markdown('<div style="text-align: center; color: #86868b; font-size: 1.1rem; margin-top: 0.5rem; font-weight: 400;">Software Catalog & Compliance Platform</div>', unsafe_allow_html=True)
     
-    with col_title:
-        st.markdown('<div style="font-size: 2.8rem; font-weight: 700; color: #1b3a5c; margin-top: 15px;">🔍 RepoScope</div>', unsafe_allow_html=True)
-        st.markdown('<div style="font-size: 1.1rem; color: #666; margin-top: -10px;">Software Catalog & Compliance Platform</div>', unsafe_allow_html=True)
+    st.markdown("<div style='margin-bottom: 2rem;'></div>", unsafe_allow_html=True)
     
     # Sidebar navigation
-    st.sidebar.title("Navigation")
+    st.sidebar.markdown("<div style='margin-bottom: 1.5rem;'></div>", unsafe_allow_html=True)
     
     # Initialize session state
     if 'catalog_data' not in st.session_state:
@@ -315,7 +313,7 @@ def main():
     if 'scan_complete' not in st.session_state:
         st.session_state.scan_complete = False
     if 'current_page' not in st.session_state:
-        st.session_state.current_page = "🏠 Home"
+        st.session_state.current_page = " Home"
     if 'scanning_in_progress' not in st.session_state:
         st.session_state.scanning_in_progress = False
     if 'cancel_scan' not in st.session_state:
@@ -340,9 +338,9 @@ def main():
         st.session_state.navigate_to = None
     
     # Radio button reflects current page
-    pages = ["🏠 Home", "💻 Local Repositories", "🐙 GitHub Repositories", "📊 View Results", "📦 Dependencies", "🔒 Security Insights", "📚 Scan History"]
+    pages = ["Home", "Local Repositories", "GitHub Repositories", "View Results", "Dependencies", "Security Insights", "Scan History"]
     page = st.sidebar.radio(
-        "Choose Analysis Type:",
+        "",
         pages,
         index=pages.index(st.session_state.current_page) if st.session_state.current_page in pages else 0
     )
@@ -352,37 +350,26 @@ def main():
         st.session_state.current_page = page
     
     # Page routing
-    if page == "🏠 Home":
+    if page == "Home":
         show_home_page()
-    elif page == "💻 Local Repositories":
+    elif page == "Local Repositories":
         show_local_scan_page()
-    elif page == "🐙 GitHub Repositories":
+    elif page == "GitHub Repositories":
         show_github_scan_page()
-    elif page == "📊 View Results":
+    elif page == "View Results":
         show_results_page()
-    elif page == "📦 Dependencies":
+    elif page == "Dependencies":
         show_dependencies_page()
-    elif page == "🔒 Security Insights":
+    elif page == "Security Insights":
         show_security_page()
-    elif page == "📚 Scan History":
+    elif page == "Scan History":
         show_history_page()
 
 
 def show_home_page():
     """Display the home page."""
     
-    # Hero section - Apple minimalist style
-    st.markdown("""
-        <div style="text-align: center; padding: 4rem 2rem 3rem 2rem; margin-bottom: 4rem;">
-            <h1 style="color: #1d1d1f; font-size: 3.5rem; margin-bottom: 1rem; 
-                       font-weight: 600; letter-spacing: -0.03em; line-height: 1.1;">
-                Software Catalog.<br/>Reimagined.
-            </h1>
-            <p style="color: #86868b; font-size: 1.4rem; margin-bottom: 0; font-weight: 400; letter-spacing: -0.01em;">
-                Comprehensive analysis and compliance tracking for your organization.
-            </p>
-        </div>
-    """, unsafe_allow_html=True)
+    st.markdown("<div style='margin-top: 2rem;'></div>", unsafe_allow_html=True)
     
     # Scan options - Clean, minimal
     col1, col2 = st.columns(2, gap="large")
@@ -405,7 +392,7 @@ def show_home_page():
             </div>
         """, unsafe_allow_html=True)
         if st.button("Scan Local", key="home_local", type="primary", use_container_width=True):
-            st.session_state.navigate_to = "💻 Local Repositories"
+            st.session_state.navigate_to = "Local Repositories"
             st.rerun()
     
     with col2:
@@ -426,7 +413,7 @@ def show_home_page():
             </div>
         """, unsafe_allow_html=True)
         if st.button("Connect GitHub", key="home_github", type="primary", use_container_width=True):
-            st.session_state.navigate_to = "🐙 GitHub Repositories"
+            st.session_state.navigate_to = "GitHub Repositories"
             st.rerun()
     
     # Features - Minimal text list
@@ -459,27 +446,51 @@ def show_home_page():
     
     # Quick stats if data exists
     if st.session_state.catalog_data:
-        st.markdown("### 📈 Recent Scan Results")
+        st.markdown("###  Recent Scan Results")
         show_quick_stats(st.session_state.catalog_data)
 
 
 def show_local_scan_page():
     """Display the local repository scanning page."""
     
-    st.markdown("## 💻 Local Repository Scanning")
+    st.markdown("## Local Repository Scanning")
     st.markdown("Scan Git repositories on your local machine for detailed analysis.")
     
     # Input section
-    st.markdown("### 📁 Select Directory")
+    st.markdown("### Select Directory")
     
     # Default to Explore folder
     default_path = r"C:\Users\DKarunak\OneDrive - Quest\Microsoft Teams Chat Files\Documents\GitHub\Explore"
     
-    scan_path = st.text_input(
-        "Enter the path to scan:",
-        value=default_path,
-        help="Enter the full path to a directory containing Git repositories"
-    )
+    # Initialize session state for path
+    if 'scan_path' not in st.session_state:
+        st.session_state.scan_path = default_path
+    
+    col_input, col_btn = st.columns([4, 1])
+    
+    with col_input:
+        scan_path = st.text_input(
+            "Path to scan:",
+            value=st.session_state.scan_path,
+            help="Select a folder or enter path manually"
+        )
+        st.session_state.scan_path = scan_path
+    
+    with col_btn:
+        st.markdown("<div style='margin-top: 1.8rem;'></div>", unsafe_allow_html=True)
+        if st.button("Browse...", key="browse_folder"):
+            try:
+                from tkinter import Tk, filedialog
+                root = Tk()
+                root.withdraw()
+                root.wm_attributes('-topmost', 1)
+                folder_path = filedialog.askdirectory(initialdir=st.session_state.scan_path)
+                root.destroy()
+                if folder_path:
+                    st.session_state.scan_path = folder_path
+                    st.rerun()
+            except Exception as e:
+                st.error(f"Could not open folder browser: {e}")
     
     col1, col2 = st.columns(2)
     with col1:
@@ -492,15 +503,15 @@ def show_local_scan_page():
         )
     
     # Security scanning option
-    st.markdown("### 🔒 Security Analysis (Optional)")
+    st.markdown("###  Security Analysis (Optional)")
     enable_security_scan = st.checkbox(
         "Enable security & license scanning",
         value=False,
-        help="Includes license detection, vulnerability scanning (OSV.dev), and SBOM generation. ⚠️ This is SLOW (adds 5-10 min for many repos)"
+        help="Includes license detection, vulnerability scanning (OSV.dev), and SBOM generation.  This is SLOW (adds 5-10 min for many repos)"
     )
     
     if enable_security_scan:
-        st.info("ℹ️ Security scanning will query external APIs (OSV.dev, npm registry, PyPI) - expect longer scan times.")
+        st.info("ℹ Security scanning will query external APIs (OSV.dev, npm registry, PyPI) - expect longer scan times.")
     
     # Scan button
     scan_button_disabled = st.session_state.get('scanning_in_progress', False)
@@ -508,9 +519,9 @@ def show_local_scan_page():
     col_btn1, col_btn2, col_btn3 = st.columns([1, 1, 3])
     
     with col_btn1:
-        if st.button("🚀 Start Scanning", type="primary", key="start_local_scan", disabled=scan_button_disabled):
+        if st.button(" Start Scanning", type="primary", key="start_local_scan", disabled=scan_button_disabled):
             if not scan_path or not Path(scan_path).exists():
-                st.error("❌ Please enter a valid directory path!")
+                st.error(" Please enter a valid directory path!")
                 return
             
             # Set scanning flag
@@ -523,29 +534,29 @@ def show_local_scan_page():
     with col_btn2:
         if st.session_state.get('scanning_in_progress', False):
             if st.session_state.get('scan_paused', False):
-                if st.button("▶️ Resume", type="secondary", key="resume_local_scan"):
+                if st.button(" Resume", type="secondary", key="resume_local_scan"):
                     st.session_state.scan_paused = False
-                    st.info("🔄 Resuming scan...")
+                    st.info(" Resuming scan...")
                     st.rerun()
             else:
-                if st.button("⏸️ Pause", type="secondary", key="pause_local_scan"):
+                if st.button("⏸ Pause", type="secondary", key="pause_local_scan"):
                     st.session_state.scan_paused = True
-                    st.warning("⏸️ Scan paused")
+                    st.warning("⏸ Scan paused")
                     st.rerun()
     
     with col_btn3:
         if st.session_state.get('scanning_in_progress', False):
-            if st.button("🛑 Cancel", type="secondary", key="cancel_local_scan"):
+            if st.button(" Cancel", type="secondary", key="cancel_local_scan"):
                 st.session_state.cancel_scan = True
                 st.session_state.scanning_in_progress = False
                 st.session_state.scan_paused = False
-                st.warning("⚠️ Scan cancelled by user")
+                st.warning(" Scan cancelled by user")
                 st.rerun()
     
     # Perform scan if flag is set
     if st.session_state.get('scanning_in_progress', False):
         try:
-            st.info("🔄 Scanning in progress... Please wait.")
+            st.info(" Scanning in progress... Please wait.")
             enable_security = st.session_state.get('enable_security', False)
             catalog_data = scan_local_repositories(scan_path, max_depth, enable_security)
             
@@ -553,7 +564,7 @@ def show_local_scan_page():
             if st.session_state.get('cancel_scan', False):
                 st.session_state.scanning_in_progress = False
                 st.session_state.cancel_scan = False
-                st.warning("⚠️ Scan cancelled")
+                st.warning(" Scan cancelled")
                 return
             
             st.session_state.catalog_data = catalog_data
@@ -563,9 +574,9 @@ def show_local_scan_page():
             # Auto-save to workspace database
             if hasattr(st.session_state, 'workspace_manager'):
                 scan_id = st.session_state.workspace_manager.save_scan(catalog_data)
-                st.success(f"✅ Scan complete! Found {len(catalog_data['repositories'])} repositories. (Auto-saved #{ scan_id})")
+                st.success(f" Scan complete! Found {len(catalog_data['repositories'])} repositories. (Auto-saved #{ scan_id})")
             else:
-                st.success(f"✅ Scan complete! Found {len(catalog_data['repositories'])} repositories.")
+                st.success(f" Scan complete! Found {len(catalog_data['repositories'])} repositories.")
             
             # Export files
             export_results(catalog_data, export_format, "local")
@@ -573,11 +584,11 @@ def show_local_scan_page():
         except InterruptedError as e:
             st.session_state.scanning_in_progress = False
             st.session_state.cancel_scan = False
-            st.warning(f"⚠️ {str(e)}")
+            st.warning(f" {str(e)}")
         except Exception as e:
             st.session_state.scanning_in_progress = False
             st.session_state.cancel_scan = False
-            st.error(f"❌ Error during scanning: {e}")
+            st.error(f" Error during scanning: {e}")
             import traceback
             st.code(traceback.format_exc())
 
@@ -585,11 +596,11 @@ def show_local_scan_page():
 def show_github_scan_page():
     """Display the GitHub repository scanning page."""
     
-    st.markdown("## 🐙 GitHub Repository Scanning")
+    st.markdown("##  GitHub Repository Scanning")
     st.markdown("Scan GitHub repositories without cloning them.")
     
     # Authentication
-    st.markdown("### 🔐 Authentication (Optional)")
+    st.markdown("###  Authentication (Optional)")
     
     col1, col2 = st.columns([3, 1])
     with col1:
@@ -602,7 +613,7 @@ def show_github_scan_page():
     with col2:
         st.markdown("")
         st.markdown("")
-        if st.button("ℹ️ How to get token"):
+        if st.button("ℹ How to get token"):
             st.info("""
             1. Go to github.com/settings/tokens
             2. Click "Generate new token (classic)"
@@ -613,7 +624,7 @@ def show_github_scan_page():
             """)
     
     # Scan options
-    st.markdown("### 🎯 What to Scan")
+    st.markdown("###  What to Scan")
     
     scan_type = st.radio(
         "Choose scan type:",
@@ -644,9 +655,9 @@ def show_github_scan_page():
     col_btn1, col_btn2 = st.columns([1, 4])
     
     with col_btn1:
-        if st.button("🚀 Start Scanning", type="primary", key="start_github_scan", disabled=scan_button_disabled):
+        if st.button(" Start Scanning", type="primary", key="start_github_scan", disabled=scan_button_disabled):
             if not target:
-                st.error("❌ Please enter a target to scan!")
+                st.error(" Please enter a target to scan!")
                 return
             
             # Set scanning flag
@@ -663,12 +674,12 @@ def show_github_scan_page():
     
     with col_btn2:
         if st.session_state.get('scanning_in_progress', False):
-            if st.button("🛑 Cancel Scan", type="secondary", key="cancel_github_scan"):
+            if st.button(" Cancel Scan", type="secondary", key="cancel_github_scan"):
                 st.session_state.cancel_scan = True
                 st.session_state.scanning_in_progress = False
                 if 'github_scan_params' in st.session_state:
                     del st.session_state.github_scan_params
-                st.warning("⚠️ Scan cancelled by user")
+                st.warning(" Scan cancelled by user")
                 st.rerun()
     
     # Perform scan if flag is set
@@ -676,7 +687,7 @@ def show_github_scan_page():
         params = st.session_state.github_scan_params
         
         try:
-            st.info("🔄 Scanning GitHub repositories... Please wait.")
+            st.info(" Scanning GitHub repositories... Please wait.")
             catalog_data = scan_github_repositories(
                 params['scan_type'],
                 params['target'],
@@ -690,7 +701,7 @@ def show_github_scan_page():
                 st.session_state.cancel_scan = False
                 if 'github_scan_params' in st.session_state:
                     del st.session_state.github_scan_params
-                st.warning("⚠️ Scan cancelled")
+                st.warning(" Scan cancelled")
                 return
             
             st.session_state.catalog_data = catalog_data
@@ -701,9 +712,9 @@ def show_github_scan_page():
             # Auto-save to workspace database
             if hasattr(st.session_state, 'workspace_manager'):
                 scan_id = st.session_state.workspace_manager.save_scan(catalog_data)
-                st.success(f"✅ Scan complete! Found {len(catalog_data['repositories'])} repositories. (Auto-saved #{scan_id})")
+                st.success(f" Scan complete! Found {len(catalog_data['repositories'])} repositories. (Auto-saved #{scan_id})")
             else:
-                st.success(f"✅ Scan complete! Found {len(catalog_data['repositories'])} repositories.")
+                st.success(f" Scan complete! Found {len(catalog_data['repositories'])} repositories.")
             
             # Export files
             export_results(catalog_data, params['export_format'], "github")
@@ -713,13 +724,13 @@ def show_github_scan_page():
             st.session_state.cancel_scan = False
             if 'github_scan_params' in st.session_state:
                 del st.session_state.github_scan_params
-            st.warning(f"⚠️ {str(e)}")
+            st.warning(f" {str(e)}")
         except Exception as e:
             st.session_state.scanning_in_progress = False
             st.session_state.cancel_scan = False
             if 'github_scan_params' in st.session_state:
                 del st.session_state.github_scan_params
-            st.error(f"❌ Error during scanning: {e}")
+            st.error(f" Error during scanning: {e}")
             if params.get('verbose', False):
                 import traceback
                 st.code(traceback.format_exc())
@@ -728,17 +739,17 @@ def show_github_scan_page():
 def show_results_page():
     """Display the results page."""
     
-    st.markdown("## 📊 Analysis Results")
+    st.markdown("##  Analysis Results")
     
     if not st.session_state.catalog_data:
-        st.info("ℹ️ No scan results available. Please scan repositories first.")
+        st.info("ℹ No scan results available. Please scan repositories first.")
         return
     
     catalog = st.session_state.catalog_data
     repos = catalog.get('repositories', [])
     
     if not repos:
-        st.warning("⚠️ No repositories found in the scan results.")
+        st.warning(" No repositories found in the scan results.")
         return
     
     # Summary stats
@@ -747,7 +758,7 @@ def show_results_page():
     st.markdown("---")
     
     # Visualization tabs
-    tab1, tab2, tab3, tab4 = st.tabs(["📋 Repository List", "📊 Languages", "🛠️ Tech Stack", "📈 Metrics"])
+    tab1, tab2, tab3, tab4 = st.tabs([" Repository List", " Languages", " Tech Stack", " Metrics"])
     
     with tab1:
         show_repository_table(repos)
@@ -774,20 +785,20 @@ def scan_local_repositories(path: str, max_depth: int, enable_security: bool = F
     status_text = st.empty()
     
     # Find repositories with progress updates
-    status_text.text("🔍 Finding repositories...")
+    status_text.text(" Finding repositories...")
     finder = RepoFinder(path, max_depth)
     
     def update_finding_progress(current_path, repos_found):
         """Update UI during repository finding."""
         shortened_path = str(Path(current_path).name)
-        status_text.text(f"🔍 Searching: {shortened_path}... (Found: {repos_found} repos)")
+        status_text.text(f" Searching: {shortened_path}... (Found: {repos_found} repos)")
     
     repos = finder.find_repositories(progress_callback=update_finding_progress)
     
     if not repos:
         raise ValueError("No Git repositories found in the specified path")
     
-    status_text.text(f"✅ Found {len(repos)} repositories. Starting scan...")
+    status_text.text(f" Found {len(repos)} repositories. Starting scan...")
     
     # Initialize security scanners only if needed
     if enable_security:
@@ -815,7 +826,7 @@ def scan_local_repositories(path: str, max_depth: int, enable_security: bool = F
         
         # Wait while paused
         while st.session_state.get('scan_paused', False):
-            status_text.text(f"⏸️ Paused at: {repo_info['name']} ({i+1}/{len(repos)})")
+            status_text.text(f"⏸ Paused at: {repo_info['name']} ({i+1}/{len(repos)})")
             import time
             time.sleep(0.5)
             # Check if cancelled during pause
@@ -945,7 +956,7 @@ def scan_github_repositories(scan_type: str, target: str, token: str, verbose: b
             catalog_data['repositories'].append(repo_data)
         except Exception as e:
             if verbose:
-                st.warning(f"⚠️ Error scanning {repo.full_name}: {e}")
+                st.warning(f" Error scanning {repo.full_name}: {e}")
     
     progress_bar.empty()
     status_text.empty()
@@ -955,7 +966,7 @@ def scan_github_repositories(scan_type: str, target: str, token: str, verbose: b
 
 def export_results(catalog_data, formats, source_type):
     """Export results in selected formats."""
-    st.markdown("### 💾 Export Results")
+    st.markdown("###  Export Results")
     
     export_dir = Path(tempfile.gettempdir()) / "reposcope_exports"
     export_dir.mkdir(exist_ok=True)
@@ -972,7 +983,7 @@ def export_results(catalog_data, formats, source_type):
             
             with open(output_path, "rb") as f:
                 st.download_button(
-                    label=f"📥 Download JSON",
+                    label=f" Download JSON",
                     data=f,
                     file_name=f"catalog_{source_type}_{timestamp}.json",
                     mime="application/json",
@@ -986,7 +997,7 @@ def export_results(catalog_data, formats, source_type):
             
             with open(output_path, "rb") as f:
                 st.download_button(
-                    label=f"📥 Download CSV",
+                    label=f" Download CSV",
                     data=f,
                     file_name=f"catalog_{source_type}_{timestamp}.csv",
                     mime="text/csv",
@@ -1000,7 +1011,7 @@ def export_results(catalog_data, formats, source_type):
             
             with open(output_path, "rb") as f:
                 st.download_button(
-                    label=f"📥 Download Excel",
+                    label=f" Download Excel",
                     data=f,
                     file_name=f"catalog_{source_type}_{timestamp}.xlsx",
                     mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -1014,7 +1025,7 @@ def export_results(catalog_data, formats, source_type):
             
             with open(output_path, "rb") as f:
                 st.download_button(
-                    label=f"📥 Download HTML Dashboard",
+                    label=f" Download HTML Dashboard",
                     data=f,
                     file_name=f"catalog_{source_type}_{timestamp}.html",
                     mime="text/html",
@@ -1053,7 +1064,7 @@ def show_summary_stats(catalog_data):
     repos = catalog_data.get('repositories', [])
     metadata = catalog_data.get('catalog_metadata', {})
     
-    st.markdown("### 📈 Summary Statistics")
+    st.markdown("###  Summary Statistics")
     
     col1, col2, col3, col4, col5 = st.columns(5)
     
@@ -1083,10 +1094,10 @@ def show_summary_stats(catalog_data):
 
 def show_repository_table(repos):
     """Show repository table with expandable details."""
-    st.markdown("### 📋 Repository List")
+    st.markdown("###  Repository List")
     
     # Search box
-    search = st.text_input("🔍 Search repositories:", placeholder="Type to filter...")
+    search = st.text_input(" Search repositories:", placeholder="Type to filter...")
     
     # Filter repos
     filtered_repos = repos
@@ -1103,18 +1114,18 @@ def show_repository_table(repos):
         lines = metrics.get('total_lines', metrics.get('estimated_lines', 0))
         
         # Repository header
-        with st.expander(f"**📁 {repo_name}** | {primary_lang} | {lines:,} lines"):
+        with st.expander(f"** {repo_name}** | {primary_lang} | {lines:,} lines"):
             # Three columns for details
             col1, col2, col3 = st.columns(3)
             
             with col1:
-                st.markdown("####  📊 Metrics")
+                st.markdown("####   Metrics")
                 st.markdown(f"**Lines of Code:** {lines:,}")
                 st.markdown(f"**Files:** {metrics.get('total_files', 0):,}")
                 st.markdown(f"**Size:** {metrics.get('total_size_mb', metrics.get('size_mb', 0)):.2f} MB")
             
             with col2:
-                st.markdown("#### 💻 Languages")
+                st.markdown("####  Languages")
                 languages = repo.get('languages', {})
                 if languages:
                     for lang, pct in sorted(languages.items(), key=lambda x: x[1], reverse=True)[:5]:
@@ -1123,7 +1134,7 @@ def show_repository_table(repos):
                     st.markdown("_No language data_")
             
             with col3:
-                st.markdown("#### 🛠️ Tech Stack")
+                st.markdown("####  Tech Stack")
                 tech_stack = repo.get('tech_stack', [])
                 if tech_stack:
                     for tech in tech_stack[:8]:
@@ -1137,7 +1148,7 @@ def show_repository_table(repos):
             dependencies = repo.get('dependencies', {})
             if dependencies:
                 st.markdown("---")
-                st.markdown("#### 📦 Dependencies")
+                st.markdown("####  Dependencies")
                 
                 dep_tabs = st.tabs(list(dependencies.keys())[:4])  # Show first 4 package managers
                 
@@ -1163,7 +1174,7 @@ def show_repository_table(repos):
             security = repo.get('security', {})
             if security:
                 st.markdown("---")
-                st.markdown("#### 🔒 Security & Compliance")
+                st.markdown("####  Security & Compliance")
                 
                 col_sec1, col_sec2 = st.columns(2)
                 
@@ -1174,27 +1185,27 @@ def show_repository_table(repos):
                     
                     risks = license_info.get('compliance_risks', [])
                     if risks:
-                        st.warning(f"⚠️ {len(risks)} compliance risks detected")
+                        st.warning(f" {len(risks)} compliance risks detected")
                 
                 with col_sec2:
                     sec_report = security.get('security_report', {})
                     total_vulns = sec_report.get('total_vulnerabilities', 0)
                     
                     if total_vulns > 0:
-                        st.error(f"🔴 {total_vulns} vulnerabilities")
+                        st.error(f" {total_vulns} vulnerabilities")
                         severity = sec_report.get('severity_breakdown', {})
                         if severity.get('CRITICAL', 0) > 0:
                             st.markdown(f"**Critical:** {severity['CRITICAL']}")
                         if severity.get('HIGH', 0) > 0:
                             st.markdown(f"**High:** {severity['HIGH']}")
                     else:
-                        st.success("✅ No vulnerabilities")
+                        st.success(" No vulnerabilities")
             
             # Git info
             git_info = repo.get('git_info', {})
             if git_info.get('has_git'):
                 st.markdown("---")
-                st.markdown("#### 🔧 Git Information")
+                st.markdown("####  Git Information")
                 col_git1, col_git2 = st.columns(2)
                 
                 with col_git1:
@@ -1206,7 +1217,7 @@ def show_repository_table(repos):
 
 def show_language_charts(repos):
     """Show language distribution charts."""
-    st.markdown("### 📊 Language Distribution")
+    st.markdown("###  Language Distribution")
     
     # Aggregate languages
     all_languages = {}
@@ -1249,7 +1260,7 @@ def show_language_charts(repos):
 
 def show_tech_stack_charts(repos):
     """Show tech stack charts."""
-    st.markdown("### 🛠️ Technology Stack")
+    st.markdown("###  Technology Stack")
     
     # Aggregate tech stacks
     tech_counts = {}
@@ -1278,7 +1289,7 @@ def show_tech_stack_charts(repos):
 
 def show_metrics_charts(repos):
     """Show metrics charts."""
-    st.markdown("### 📈 Code Metrics")
+    st.markdown("###  Code Metrics")
     
     col1, col2 = st.columns(2)
     
@@ -1319,10 +1330,10 @@ def show_metrics_charts(repos):
 def show_security_page():
     """Display security insights from scanned repositories."""
     
-    st.markdown("## 🔒 Security & Compliance Insights")
+    st.markdown("##  Security & Compliance Insights")
     
     if not st.session_state.catalog_data:
-        st.warning("⚠️ No scan data available. Please run a scan first.")
+        st.warning(" No scan data available. Please run a scan first.")
         return
     
     repos = st.session_state.catalog_data.get('repositories', [])
@@ -1331,11 +1342,11 @@ def show_security_page():
     repos_with_security = [r for r in repos if 'security' in r]
     
     if not repos_with_security:
-        st.info("ℹ️ No security data available. Security scanning is only available for local scans.")
+        st.info("ℹ No security data available. Security scanning is only available for local scans.")
         return
     
     # Summary metrics
-    st.markdown("### 📊 Security Overview")
+    st.markdown("###  Security Overview")
     
     col1, col2, col3, col4 = st.columns(4)
     
@@ -1373,16 +1384,16 @@ def show_security_page():
     with col4:
         avg_risk = sum(r.get('security', {}).get('security_report', {}).get('risk_score', 0) 
                       for r in repos_with_security) / len(repos_with_security) if repos_with_security else 0
-        risk_level = "🔴 HIGH" if avg_risk > 20 else "🟡 MEDIUM" if avg_risk > 5 else "🟢 LOW"
+        risk_level = " HIGH" if avg_risk > 20 else "🟡 MEDIUM" if avg_risk > 5 else "🟢 LOW"
         st.metric("Average Risk Score", f"{avg_risk:.1f}", risk_level)
     
     st.markdown("---")
     
     # Tabs for different security aspects
-    tab1, tab2, tab3, tab4 = st.tabs(["🔍 Vulnerabilities", "⚖️ License Compliance", "📦 Dependencies", "📄 SBOM Export"])
+    tab1, tab2, tab3, tab4 = st.tabs([" Vulnerabilities", " License Compliance", " Dependencies", " SBOM Export"])
     
     with tab1:
-        st.markdown("### 🔍 Vulnerability Details")
+        st.markdown("###  Vulnerability Details")
         
         # Vulnerability breakdown by severity
         severity_data = {'CRITICAL': critical_vulns, 'HIGH': high_vulns}
@@ -1403,7 +1414,7 @@ def show_security_page():
             st.plotly_chart(fig, use_container_width=True)
             
             # Top vulnerable repos
-            st.markdown("#### 🚨 Most Vulnerable Repositories")
+            st.markdown("####  Most Vulnerable Repositories")
             vuln_repos = []
             for repo in repos_with_security:
                 sec_report = repo.get('security', {}).get('security_report', {})
@@ -1426,14 +1437,14 @@ def show_security_page():
                              key=lambda r: r.get('security', {}).get('security_report', {}).get('risk_score', 0))
                 recommendations = top_repo.get('security', {}).get('security_report', {}).get('recommendations', [])
                 if recommendations:
-                    st.markdown("#### 💡 Recommendations")
+                    st.markdown("####  Recommendations")
                     for rec in recommendations:
                         st.info(rec)
         else:
-            st.success("✅ No vulnerabilities detected! Your dependencies are secure.")
+            st.success(" No vulnerabilities detected! Your dependencies are secure.")
     
     with tab2:
-        st.markdown("### ⚖️ License Compliance")
+        st.markdown("###  License Compliance")
         
         # License breakdown
         license_counts = {}
@@ -1479,18 +1490,18 @@ def show_security_page():
         
         # Compliance risks
         if compliance_risks:
-            st.markdown("#### ⚠️ Compliance Risks")
+            st.markdown("####  Compliance Risks")
             for risk in compliance_risks[:10]:  # Show top 10
                 severity = risk.get('severity', 'medium')
-                icon = "🔴" if severity == 'high' else "🟡"
+                icon = "" if severity == 'high' else "🟡"
                 st.warning(f"{icon} **{risk.get('repo')}**: {risk.get('risk')}")
                 if 'recommendation' in risk:
                     st.caption(f"→ {risk.get('recommendation')}")
         else:
-            st.success("✅ No compliance risks detected!")
+            st.success(" No compliance risks detected!")
     
     with tab3:
-        st.markdown("### 📦 Dependency Analysis")
+        st.markdown("###  Dependency Analysis")
         
         # Dependency stats
         total_deps = 0
@@ -1530,7 +1541,7 @@ def show_security_page():
             st.plotly_chart(fig, use_container_width=True)
     
     with tab4:
-        st.markdown("### 📄 SBOM Export")
+        st.markdown("###  SBOM Export")
         st.markdown("Generate Software Bill of Materials (SBOM) in standard formats.")
         
         col1, col2 = st.columns(2)
@@ -1554,12 +1565,12 @@ def show_security_page():
                             str(output_path)
                         )
                         
-                        st.success(f"✅ CycloneDX SBOM generated!")
+                        st.success(f" CycloneDX SBOM generated!")
                         
                         # Download button
                         with open(sbom_path, 'r') as f:
                             st.download_button(
-                                label="📥 Download CycloneDX SBOM",
+                                label=" Download CycloneDX SBOM",
                                 data=f.read(),
                                 file_name=f"{repo.get('name', 'unknown')}_sbom.json",
                                 mime="application/json"
@@ -1585,12 +1596,12 @@ def show_security_page():
                             str(output_path)
                         )
                         
-                        st.success(f"✅ SPDX SBOM generated!")
+                        st.success(f" SPDX SBOM generated!")
                         
                         # Download button
                         with open(sbom_path, 'r') as f:
                             st.download_button(
-                                label="📥 Download SPDX SBOM",
+                                label=" Download SPDX SBOM",
                                 data=f.read(),
                                 file_name=f"{repo.get('name', 'unknown')}_sbom_spdx.json",
                                 mime="application/json"
@@ -1602,16 +1613,16 @@ def show_security_page():
 def show_dependencies_page():
     """Display dependencies across all repositories with version information."""
     
-    st.markdown("## 📦 Dependencies Catalog")
+    st.markdown("##  Dependencies Catalog")
     
     if not st.session_state.catalog_data:
-        st.warning("⚠️ No scan data available. Please run a scan first.")
+        st.warning(" No scan data available. Please run a scan first.")
         return
     
     repos = st.session_state.catalog_data.get('repositories', [])
     
     if not repos:
-        st.warning("⚠️ No repositories found.")
+        st.warning(" No repositories found.")
         return
     
     # Aggregate all dependencies
@@ -1637,7 +1648,7 @@ def show_dependencies_page():
                     all_deps[pkg_name]['repos'].add(repo_name)
     
     # Summary stats
-    st.markdown("### 📊 Dependency Overview")
+    st.markdown("###  Dependency Overview")
     
     col1, col2, col3, col4 = st.columns(4)
     
@@ -1655,18 +1666,18 @@ def show_dependencies_page():
     with col4:
         multi_version = sum(1 for d in all_deps.values() if len(d['versions']) > 1)
         st.metric("Multi-Version Packages", multi_version, 
-                 delta="⚠️ Version conflicts" if multi_version > 0 else "Clean")
+                 delta=" Version conflicts" if multi_version > 0 else "Clean")
     
     st.markdown("---")
     
     # Tabs for different views
-    tab1, tab2, tab3 = st.tabs(["📋 All Dependencies", "⚠️ Version Conflicts", "📈 Popular Packages"])
+    tab1, tab2, tab3 = st.tabs([" All Dependencies", " Version Conflicts", " Popular Packages"])
     
     with tab1:
-        st.markdown("### 📋 Complete Dependencies List")
+        st.markdown("###  Complete Dependencies List")
         
         # Search box
-        search = st.text_input("🔍 Search packages:", placeholder="Type to filter...", key="dep_search")
+        search = st.text_input(" Search packages:", placeholder="Type to filter...", key="dep_search")
         
         # Prepare table data
         table_data = []
@@ -1695,7 +1706,7 @@ def show_dependencies_page():
             # Export option
             csv = df.to_csv(index=False)
             st.download_button(
-                label="📥 Download as CSV",
+                label=" Download as CSV",
                 data=csv,
                 file_name="dependencies_catalog.csv",
                 mime="text/csv"
@@ -1704,24 +1715,24 @@ def show_dependencies_page():
             st.info("No dependencies found matching your search.")
     
     with tab2:
-        st.markdown("### ⚠️ Version Conflicts")
+        st.markdown("###  Version Conflicts")
         st.markdown("Packages used with different versions across repositories")
         
         conflicts = [(name, info) for name, info in all_deps.items() if len(info['versions']) > 1]
         
         if conflicts:
             for pkg_name, info in sorted(conflicts, key=lambda x: len(x[1]['versions']), reverse=True):
-                with st.expander(f"📦 {pkg_name} ({info['manager']}) - {len(info['versions'])} versions"):
+                with st.expander(f" {pkg_name} ({info['manager']}) - {len(info['versions'])} versions"):
                     st.markdown(f"**Versions detected:** {', '.join(sorted(info['versions']))}")
                     st.markdown(f"**Used in {len(info['repos'])} repositories:**")
                     for repo in sorted(info['repos']):
                         st.markdown(f"- {repo}")
-                    st.warning("💡 **Recommendation:** Standardize on a single version to ensure consistency.")
+                    st.warning(" **Recommendation:** Standardize on a single version to ensure consistency.")
         else:
-            st.success("✅ No version conflicts detected! All packages use consistent versions.")
+            st.success(" No version conflicts detected! All packages use consistent versions.")
     
     with tab3:
-        st.markdown("### 📈 Most Popular Packages")
+        st.markdown("###  Most Popular Packages")
         
         # Sort by repo count
         popular = sorted(all_deps.items(), key=lambda x: len(x[1]['repos']), reverse=True)[:20]
@@ -1760,11 +1771,11 @@ def show_dependencies_page():
 def show_history_page():
     """Display scan history from workspace database."""
     
-    st.markdown("## 📚 Scan History")
+    st.markdown("##  Scan History")
     st.markdown("View, load, and manage your previous scans")
     
     if 'workspace_manager' not in st.session_state:
-        st.error("❌ Workspace manager not initialized.")
+        st.error(" Workspace manager not initialized.")
         return
     
     wm = st.session_state.workspace_manager
@@ -1784,9 +1795,9 @@ def show_history_page():
         st.metric("Database Size", f"{stats['database_size_mb']:.2f} MB")
     
     with col4:
-        if st.button("🗑️ Clear History", help="Delete all scans except the latest"):
+        if st.button(" Clear History", help="Delete all scans except the latest"):
             deleted = wm.clear_history(keep_latest=True)
-            st.success(f"✅ Deleted {deleted} old scans")
+            st.success(f" Deleted {deleted} old scans")
             st.rerun()
     
     st.markdown("---")
@@ -1795,15 +1806,15 @@ def show_history_page():
     scans = wm.list_scans()
     
     if not scans:
-        st.info("ℹ️ No scans found. Run a scan to build your history.")
+        st.info("ℹ No scans found. Run a scan to build your history.")
         return
     
-    st.markdown("### 📋 Scan History")
+    st.markdown("###  Scan History")
     
     for scan in scans:
         badge = "🟢 Latest" if scan['is_latest'] else ""
         
-        with st.expander(f"{'⭐ ' if scan['is_latest'] else ''}**{scan['name']}** {badge}", expanded=scan['is_latest']):
+        with st.expander(f"{' ' if scan['is_latest'] else ''}**{scan['name']}** {badge}", expanded=scan['is_latest']):
             col_info, col_actions = st.columns([3, 1])
             
             with col_info:
@@ -1814,16 +1825,16 @@ def show_history_page():
                 st.markdown(f"**Scan ID:** #{scan['id']}")
             
             with col_actions:
-                if st.button("📂 Load", key=f"load_{scan['id']}"):
+                if st.button(" Load", key=f"load_{scan['id']}"):
                     catalog = wm.get_scan(scan['id'])
                     if catalog:
                         st.session_state.catalog_data = catalog
                         st.session_state.scan_complete = True
-                        st.session_state.current_page = "📊 View Results"
-                        st.success(f"✅ Loaded scan #{scan['id']}")
+                        st.session_state.current_page = " View Results"
+                        st.success(f" Loaded scan #{scan['id']}")
                         st.rerun()
                 
-                if st.button("📥 Export", key=f"export_{scan['id']}"):
+                if st.button(" Export", key=f"export_{scan['id']}"):
                     output_path = Path(tempfile.gettempdir()) / f"scan_{scan['id']}_export.json"
                     if wm.export_scan(scan['id'], str(output_path)):
                         with open(output_path, 'r') as f:
@@ -1836,24 +1847,24 @@ def show_history_page():
                             )
                 
                 if not scan['is_latest']:
-                    if st.button("🗑️ Delete", key=f"delete_{scan['id']}"):
+                    if st.button(" Delete", key=f"delete_{scan['id']}"):
                         if wm.delete_scan(scan['id']):
-                            st.success(f"✅ Deleted scan #{scan['id']}")
+                            st.success(f" Deleted scan #{scan['id']}")
                             st.rerun()
     
     # Import scan
     st.markdown("---")
-    st.markdown("### 📤 Import Scan")
+    st.markdown("###  Import Scan")
     
     uploaded_file = st.file_uploader("Upload a scan JSON file", type=['json'])
     if uploaded_file:
         try:
             catalog_data = json.load(uploaded_file)
             scan_id = wm.save_scan(catalog_data, name=f"Imported: {uploaded_file.name}")
-            st.success(f"✅ Scan imported successfully! (ID: {scan_id})")
+            st.success(f" Scan imported successfully! (ID: {scan_id})")
             st.rerun()
         except Exception as e:
-            st.error(f"❌ Error importing scan: {e}")
+            st.error(f" Error importing scan: {e}")
 
 
 if __name__ == "__main__":
