@@ -129,9 +129,9 @@ def main():
     
     with col_logo:
         # Display OneIdentity logo
-        logo_path = Path(__file__).parent / "assets" / "oneidentity-logo.svg"
+        logo_path = Path(__file__).parent / "assets" / "oneidentity-logo.png"
         if logo_path.exists():
-            st.image(str(logo_path), width=120)
+            st.image(str(logo_path), width=150)
     
     with col_title:
         st.markdown('<div class="main-header">🔍 RepoScope <span class="brand-badge">OneIdentity</span></div>', unsafe_allow_html=True)
@@ -426,7 +426,7 @@ def show_github_scan_page():
     )
     
     if scan_type == "Organization":
-        target = st.text_input("Organization name:", placeholder="e.g., facebook, microsoft, OneLogin")
+        target = st.text_input("Organization name:", placeholder="e.g., facebook, microsoft, quest")
     elif scan_type == "User":
         target = st.text_input("GitHub username:", placeholder="e.g., torvalds, octocat")
     else:
