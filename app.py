@@ -25,34 +25,56 @@ from reposcope.exporters.json_exporter import JSONExporter
 from reposcope.exporters.csv_exporter import CSVExporter
 from reposcope.exporters.html_exporter import HTMLExporter
 from reposcope.exporters.sbom_exporter import SBOMExporter
+from reposcope.persistence.workspace_manager import WorkspaceManager
 
 
 # Page configuration
 st.set_page_config(
-    page_title="RepoScope - Software Catalog Generator",
+    page_title="RepoScope - OneIdentity Software Catalog",
     page_icon="🔍",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-# Custom CSS
+# Custom CSS - OneIdentity Branding
 st.markdown("""
     <style>
+    /* OneIdentity Color Palette */
+    :root {
+        --oi-dark-blue: #1b3a5c;
+        --oi-medium-blue: #29629a;
+        --oi-sky-blue: #3498db;
+        --oi-light-blue: #5dade2;
+        --oi-pale-blue: #aed6f1;
+    }
+    
+    /* Main branding */
     .main-header {
-        font-size: 3rem;
+        font-size: 2.5rem;
         font-weight: bold;
-        color: #1b3a5c;
-        text-align: center;
-        margin-bottom: 1rem;
+        color: var(--oi-dark-blue);
+        margin-bottom: 0.5rem;
+        margin-top: 1rem;
     }
     .sub-header {
-        font-size: 1.2rem;
+        font-size: 1.1rem;
         color: #666;
-        text-align: center;
-        margin-bottom: 2rem;
+        margin-bottom: 1.5rem;
     }
+    .brand-badge {
+        display: inline-block;
+        background: var(--oi-medium-blue);
+        color: white;
+        padding: 0.3rem 0.8rem;
+        border-radius: 5px;
+        font-size: 0.9rem;
+        font-weight: 600;
+        margin-left: 1rem;
+    }
+    
+    /* Stat cards */
     .stat-card {
-        background: linear-gradient(135deg, #1b3a5c 0%, #29629a 100%);
+        background: linear-gradient(135deg, var(--oi-dark-blue) 0%, var(--oi-medium-blue) 100%);
         color: white;
         padding: 1.5rem;
         border-radius: 10px;
@@ -68,6 +90,33 @@ st.markdown("""
         font-size: 1rem;
         opacity: 0.9;
     }
+    
+    /* Custom buttons */
+    .stButton>button[kind="primary"] {
+        background: var(--oi-medium-blue);
+        border: none;
+    }
+    .stButton>button[kind="primary"]:hover {
+        background: var(--oi-dark-blue);
+    }
+    
+    /* Repository details */
+    .repo-detail {
+        background: var(--oi-pale-blue);
+        padding: 1rem;
+        border-left: 4px solid var(--oi-medium-blue);
+        margin: 0.5rem 0;
+    }
+    
+    /* Dependency version badge */
+    .version-badge {
+        background: var(--oi-sky-blue);
+        color: white;
+        padding: 0.2rem 0.5rem;
+        border-radius: 3px;
+        font-size: 0.8rem;
+        font-family: monospace;
+    }
     </style>
 """, unsafe_allow_html=True)
 
@@ -75,9 +124,18 @@ st.markdown("""
 def main():
     """Main application entry point."""
     
-    # Header
-    st.markdown('<div class="main-header">🔍 RepoScope</div>', unsafe_allow_html=True)
-    st.markdown('<div class="sub-header">Software Catalog Generator - Analyze Local & GitHub Repositories</div>', unsafe_allow_html=True)
+    # Header with OneIdentity Branding and Logo
+    col_logo, col_title = st.columns([1, 4])
+    
+    with col_logo:
+        # Display OneIdentity logo
+        logo_path = Path(__file__).parent / "assets" / "oneidentity-logo.svg"
+        if logo_path.exists():
+            st.image(str(logo_path), width=120)
+    
+    with col_title:
+        st.markdown('<div class="main-header">🔍 RepoScope <span class="brand-badge">OneIdentity</span></div>', unsafe_allow_html=True)
+        st.markdown('<div class="sub-header">Software Catalog & Compliance Platform</div>', unsafe_allow_html=True)
     
     # Sidebar navigation
     st.sidebar.title("Navigation")
@@ -96,16 +154,28 @@ def main():
     if 'scan_paused' not in st.session_state:
         st.session_state.scan_paused = False
     
+    # Initialize workspace manager
+    if 'workspace_manager' not in st.session_state:
+        st.session_state.workspace_manager = WorkspaceManager()
+        
+        # Auto-load latest scan on startup
+        if st.session_state.catalog_data is None:
+            latest_scan = st.session_state.workspace_manager.get_latest_scan()
+            if latest_scan:
+                st.session_state.catalog_data = latest_scan
+                st.session_state.scan_complete = True
+    
     # Check if we need to navigate from button click
     if 'navigate_to' in st.session_state and st.session_state.navigate_to:
         st.session_state.current_page = st.session_state.navigate_to
         st.session_state.navigate_to = None
     
     # Radio button reflects current page
+    pages = ["🏠 Home", "💻 Local Repositories", "🐙 GitHub Repositories", "📊 View Results", "📦 Dependencies", "🔒 Security Insights", "📚 Scan History"]
     page = st.sidebar.radio(
         "Choose Analysis Type:",
-        ["🏠 Home", "💻 Local Repositories", "🐙 GitHub Repositories", "📊 View Results", "🔒 Security Insights"],
-        index=["🏠 Home", "💻 Local Repositories", "🐙 GitHub Repositories", "📊 View Results", "🔒 Security Insights"].index(st.session_state.current_page) if st.session_state.current_page in ["🏠 Home", "💻 Local Repositories", "🐙 GitHub Repositories", "📊 View Results", "🔒 Security Insights"] else 0
+        pages,
+        index=pages.index(st.session_state.current_page) if st.session_state.current_page in pages else 0
     )
     
     # Update current page if radio changed
@@ -121,8 +191,12 @@ def main():
         show_github_scan_page()
     elif page == "📊 View Results":
         show_results_page()
+    elif page == "📦 Dependencies":
+        show_dependencies_page()
     elif page == "🔒 Security Insights":
         show_security_page()
+    elif page == "📚 Scan History":
+        show_history_page()
 
 
 def show_home_page():
@@ -289,7 +363,13 @@ def show_local_scan_page():
             st.session_state.catalog_data = catalog_data
             st.session_state.scan_complete = True
             st.session_state.scanning_in_progress = False
-            st.success(f"✅ Scan complete! Found {len(catalog_data['repositories'])} repositories.")
+            
+            # Auto-save to workspace database
+            if hasattr(st.session_state, 'workspace_manager'):
+                scan_id = st.session_state.workspace_manager.save_scan(catalog_data)
+                st.success(f"✅ Scan complete! Found {len(catalog_data['repositories'])} repositories. (Auto-saved #{ scan_id})")
+            else:
+                st.success(f"✅ Scan complete! Found {len(catalog_data['repositories'])} repositories.")
             
             # Export files
             export_results(catalog_data, export_format, "local")
@@ -421,7 +501,13 @@ def show_github_scan_page():
             st.session_state.scan_complete = True
             st.session_state.scanning_in_progress = False
             del st.session_state.github_scan_params
-            st.success(f"✅ Scan complete! Found {len(catalog_data['repositories'])} repositories.")
+            
+            # Auto-save to workspace database
+            if hasattr(st.session_state, 'workspace_manager'):
+                scan_id = st.session_state.workspace_manager.save_scan(catalog_data)
+                st.success(f"✅ Scan complete! Found {len(catalog_data['repositories'])} repositories. (Auto-saved #{scan_id})")
+            else:
+                st.success(f"✅ Scan complete! Found {len(catalog_data['repositories'])} repositories.")
             
             # Export files
             export_results(catalog_data, params['export_format'], "github")
@@ -800,31 +886,126 @@ def show_summary_stats(catalog_data):
 
 
 def show_repository_table(repos):
-    """Show repository table."""
+    """Show repository table with expandable details."""
     st.markdown("### 📋 Repository List")
-    
-    # Prepare data
-    table_data = []
-    for repo in repos:
-        metrics = repo.get('metrics', {})
-        table_data.append({
-            'Name': repo.get('name', repo.get('full_name', 'Unknown')),
-            'Primary Language': repo.get('primary_language', 'Unknown'),
-            'Lines': metrics.get('total_lines', metrics.get('estimated_lines', 0)),
-            'Files': metrics.get('total_files', 0),
-            'Size (MB)': metrics.get('total_size_mb', metrics.get('size_mb', 0)),
-            'Tech Stack': ', '.join(repo.get('tech_stack', [])[:3])
-        })
-    
-    df = pd.DataFrame(table_data)
     
     # Search box
     search = st.text_input("🔍 Search repositories:", placeholder="Type to filter...")
-    if search:
-        mask = df.astype(str).apply(lambda x: x.str.contains(search, case=False)).any(axis=1)
-        df = df[mask]
     
-    st.dataframe(df, use_container_width=True, height=400)
+    # Filter repos
+    filtered_repos = repos
+    if search:
+        filtered_repos = [r for r in repos if search.lower() in r.get('name', r.get('full_name', '')).lower()]
+    
+    st.markdown(f"**Showing {len(filtered_repos)} of {len(repos)} repositories**")
+    
+    # Display each repository with expandable details
+    for repo in filtered_repos:
+        metrics = repo.get('metrics', {})
+        repo_name = repo.get('name', repo.get('full_name', 'Unknown'))
+        primary_lang = repo.get('primary_language', 'Unknown')
+        lines = metrics.get('total_lines', metrics.get('estimated_lines', 0))
+        
+        # Repository header
+        with st.expander(f"**📁 {repo_name}** | {primary_lang} | {lines:,} lines"):
+            # Three columns for details
+            col1, col2, col3 = st.columns(3)
+            
+            with col1:
+                st.markdown("####  📊 Metrics")
+                st.markdown(f"**Lines of Code:** {lines:,}")
+                st.markdown(f"**Files:** {metrics.get('total_files', 0):,}")
+                st.markdown(f"**Size:** {metrics.get('total_size_mb', metrics.get('size_mb', 0)):.2f} MB")
+            
+            with col2:
+                st.markdown("#### 💻 Languages")
+                languages = repo.get('languages', {})
+                if languages:
+                    for lang, pct in sorted(languages.items(), key=lambda x: x[1], reverse=True)[:5]:
+                        st.markdown(f"**{lang}:** {pct:.1f}%")
+                else:
+                    st.markdown("_No language data_")
+            
+            with col3:
+                st.markdown("#### 🛠️ Tech Stack")
+                tech_stack = repo.get('tech_stack', [])
+                if tech_stack:
+                    for tech in tech_stack[:8]:
+                        st.markdown(f"- {tech}")
+                    if len(tech_stack) > 8:
+                        st.markdown(f"_...and {len(tech_stack) - 8} more_")
+                else:
+                    st.markdown("_No tech stack detected_")
+            
+            # Dependencies section
+            dependencies = repo.get('dependencies', {})
+            if dependencies:
+                st.markdown("---")
+                st.markdown("#### 📦 Dependencies")
+                
+                dep_tabs = st.tabs(list(dependencies.keys())[:4])  # Show first 4 package managers
+                
+                for tab, (pm, deps_data) in zip(dep_tabs, list(dependencies.items())[:4]):
+                    with tab:
+                        if isinstance(deps_data, dict):
+                            deps_dict = deps_data.get('dependencies', deps_data) if 'dependencies' in deps_data else deps_data
+                            
+                            if deps_dict:
+                                # Display as table
+                                dep_list = []
+                                for pkg, ver in list(deps_dict.items())[:20]:  # Limit to 20
+                                    dep_list.append({'Package': pkg, 'Version': str(ver)})
+                                
+                                if dep_list:
+                                    st.dataframe(pd.DataFrame(dep_list), use_container_width=True, height=300)
+                                    if len(deps_dict) > 20:
+                                        st.caption(f"_Showing 20 of {len(deps_dict)} packages_")
+                            else:
+                                st.info("No dependencies found")
+            
+            # Security info if available
+            security = repo.get('security', {})
+            if security:
+                st.markdown("---")
+                st.markdown("#### 🔒 Security & Compliance")
+                
+                col_sec1, col_sec2 = st.columns(2)
+                
+                with col_sec1:
+                    license_info = security.get('license', {})
+                    repo_license = license_info.get('repository_license', 'Unknown')
+                    st.markdown(f"**License:** {repo_license}")
+                    
+                    risks = license_info.get('compliance_risks', [])
+                    if risks:
+                        st.warning(f"⚠️ {len(risks)} compliance risks detected")
+                
+                with col_sec2:
+                    sec_report = security.get('security_report', {})
+                    total_vulns = sec_report.get('total_vulnerabilities', 0)
+                    
+                    if total_vulns > 0:
+                        st.error(f"🔴 {total_vulns} vulnerabilities")
+                        severity = sec_report.get('severity_breakdown', {})
+                        if severity.get('CRITICAL', 0) > 0:
+                            st.markdown(f"**Critical:** {severity['CRITICAL']}")
+                        if severity.get('HIGH', 0) > 0:
+                            st.markdown(f"**High:** {severity['HIGH']}")
+                    else:
+                        st.success("✅ No vulnerabilities")
+            
+            # Git info
+            git_info = repo.get('git_info', {})
+            if git_info.get('has_git'):
+                st.markdown("---")
+                st.markdown("#### 🔧 Git Information")
+                col_git1, col_git2 = st.columns(2)
+                
+                with col_git1:
+                    st.markdown(f"**Branch:** {git_info.get('current_branch', 'N/A')}")
+                
+                with col_git2:
+                    st.markdown(f"**Last Commit:** {git_info.get('last_commit_date', 'N/A')}")
 
 
 def show_language_charts(repos):
@@ -845,24 +1026,25 @@ def show_language_charts(repos):
         col1, col2 = st.columns(2)
         
         with col1:
-            # Pie chart
+            # Pie chart with OneIdentity colors
+            oi_blues = ['#1b3a5c', '#29629a', '#3498db', '#5dade2', '#aed6f1', '#74b9ff', '#0984e3', '#2d3436', '#636e72', '#b2bec3']
             fig = px.pie(
                 values=[v for k, v in sorted_langs],
                 names=[k for k, v in sorted_langs],
                 title="Top 10 Languages by Lines of Code",
-                color_discrete_sequence=px.colors.sequential.Blues_r
+                color_discrete_sequence=oi_blues
             )
             st.plotly_chart(fig, use_container_width=True)
         
         with col2:
-            # Bar chart
+            # Bar chart with OneIdentity gradient
             fig = px.bar(
                 x=[k for k, v in sorted_langs],
                 y=[v for k, v in sorted_langs],
                 title="Lines of Code by Language",
                 labels={'x': 'Language', 'y': 'Lines of Code'},
                 color=[v for k, v in sorted_langs],
-                color_continuous_scale='Blues'
+                color_continuous_scale=[[0, '#aed6f1'], [0.5, '#3498db'], [1, '#1b3a5c']]
             )
             st.plotly_chart(fig, use_container_width=True)
     else:
@@ -882,7 +1064,7 @@ def show_tech_stack_charts(repos):
     if tech_counts:
         sorted_tech = sorted(tech_counts.items(), key=lambda x: x[1], reverse=True)[:15]
         
-        # Horizontal bar chart
+        # Horizontal bar chart with OneIdentity colors
         fig = px.bar(
             y=[k for k, v in sorted_tech],
             x=[v for k, v in sorted_tech],
@@ -890,9 +1072,9 @@ def show_tech_stack_charts(repos):
             title="Top 15 Technologies by Repository Count",
             labels={'x': 'Number of Repositories', 'y': 'Technology'},
             color=[v for k, v in sorted_tech],
-            color_continuous_scale='Viridis'
+            color_continuous_scale=[[0, '#aed6f1'], [0.5, '#29629a'], [1, '#1b3a5c']]
         )
-        fig.update_layout(height=600)
+        fig.update_layout(height=600, showlegend=False)
         st.plotly_chart(fig, use_container_width=True)
     else:
         st.info("No technology stack data available.")
@@ -905,7 +1087,7 @@ def show_metrics_charts(repos):
     col1, col2 = st.columns(2)
     
     with col1:
-        # Repository sizes
+        # Repository sizes with OneIdentity colors
         repo_names = [repo.get('name', repo.get('full_name', 'Unknown'))[:20] for repo in repos[:15]]
         repo_lines = [repo.get('metrics', {}).get('total_lines', repo.get('metrics', {}).get('estimated_lines', 0)) for repo in repos[:15]]
         
@@ -915,13 +1097,14 @@ def show_metrics_charts(repos):
             title="Top 15 Repositories by Lines of Code",
             labels={'x': 'Repository', 'y': 'Lines of Code'},
             color=repo_lines,
-            color_continuous_scale='Blues'
+            color_continuous_scale=[[0, '#aed6f1'], [0.5, '#3498db'], [1, '#29629a']]
         )
         fig.update_xaxes(tickangle=45)
+        fig.update_layout(showlegend=False)
         st.plotly_chart(fig, use_container_width=True)
     
     with col2:
-        # File counts
+        # File counts with OneIdentity colors
         repo_files = [repo.get('metrics', {}).get('total_files', 0) for repo in repos[:15]]
         
         fig = px.bar(
@@ -930,9 +1113,10 @@ def show_metrics_charts(repos):
             title="Top 15 Repositories by File Count",
             labels={'x': 'Repository', 'y': 'Number of Files'},
             color=repo_files,
-            color_continuous_scale='Greens'
+            color_continuous_scale=[[0, '#aed6f1'], [0.5, '#5dade2'], [1, '#1b3a5c']]
         )
         fig.update_xaxes(tickangle=45)
+        fig.update_layout(showlegend=False)
         st.plotly_chart(fig, use_container_width=True)
 
 
@@ -1217,6 +1401,263 @@ def show_security_page():
                             )
                 except Exception as e:
                     st.error(f"Error generating SBOM: {e}")
+
+
+def show_dependencies_page():
+    """Display dependencies across all repositories with version information."""
+    
+    st.markdown("## 📦 Dependencies Catalog")
+    
+    if not st.session_state.catalog_data:
+        st.warning("⚠️ No scan data available. Please run a scan first.")
+        return
+    
+    repos = st.session_state.catalog_data.get('repositories', [])
+    
+    if not repos:
+        st.warning("⚠️ No repositories found.")
+        return
+    
+    # Aggregate all dependencies
+    all_deps = {}  # {package_name: {manager: str, versions: set, repos: set}}
+    
+    for repo in repos:
+        repo_name = repo.get('name', repo.get('full_name', 'Unknown'))
+        dependencies = repo.get('dependencies', {})
+        
+        for manager, deps_data in dependencies.items():
+            if isinstance(deps_data, dict):
+                deps_dict = deps_data.get('dependencies', deps_data) if 'dependencies' in deps_data else deps_data
+                
+                for pkg_name, version in deps_dict.items():
+                    if pkg_name not in all_deps:
+                        all_deps[pkg_name] = {
+                            'manager': manager,
+                            'versions': set(),
+                            'repos': set()
+                        }
+                    
+                    all_deps[pkg_name]['versions'].add(str(version))
+                    all_deps[pkg_name]['repos'].add(repo_name)
+    
+    # Summary stats
+    st.markdown("### 📊 Dependency Overview")
+    
+    col1, col2, col3, col4 = st.columns(4)
+    
+    with col1:
+        st.metric("Total Packages", len(all_deps))
+    
+    with col2:
+        total_usages = sum(len(d['repos']) for d in all_deps.values())
+        st.metric("Total Usages", total_usages)
+    
+    with col3:
+        avg_repos = total_usages / len(all_deps) if all_deps else 0
+        st.metric("Avg Repos/Package", f"{avg_repos:.1f}")
+    
+    with col4:
+        multi_version = sum(1 for d in all_deps.values() if len(d['versions']) > 1)
+        st.metric("Multi-Version Packages", multi_version, 
+                 delta="⚠️ Version conflicts" if multi_version > 0 else "Clean")
+    
+    st.markdown("---")
+    
+    # Tabs for different views
+    tab1, tab2, tab3 = st.tabs(["📋 All Dependencies", "⚠️ Version Conflicts", "📈 Popular Packages"])
+    
+    with tab1:
+        st.markdown("### 📋 Complete Dependencies List")
+        
+        # Search box
+        search = st.text_input("🔍 Search packages:", placeholder="Type to filter...", key="dep_search")
+        
+        # Prepare table data
+        table_data = []
+        for pkg_name, info in sorted(all_deps.items()):
+            if search and search.lower() not in pkg_name.lower():
+                continue
+            
+            versions_str = ", ".join(sorted(info['versions']))
+            repos_count = len(info['repos'])
+            repos_str = ", ".join(sorted(list(info['repos']))[:5])
+            if repos_count > 5:
+                repos_str += f" (+{repos_count - 5} more)"
+            
+            table_data.append({
+                'Package': pkg_name,
+                'Manager': info['manager'],
+                'Versions': versions_str,
+                'Used In': repos_str,
+                'Repo Count': repos_count
+            })
+        
+        if table_data:
+            df = pd.DataFrame(table_data)
+            st.dataframe(df, use_container_width=True, height=600)
+            
+            # Export option
+            csv = df.to_csv(index=False)
+            st.download_button(
+                label="📥 Download as CSV",
+                data=csv,
+                file_name="dependencies_catalog.csv",
+                mime="text/csv"
+            )
+        else:
+            st.info("No dependencies found matching your search.")
+    
+    with tab2:
+        st.markdown("### ⚠️ Version Conflicts")
+        st.markdown("Packages used with different versions across repositories")
+        
+        conflicts = [(name, info) for name, info in all_deps.items() if len(info['versions']) > 1]
+        
+        if conflicts:
+            for pkg_name, info in sorted(conflicts, key=lambda x: len(x[1]['versions']), reverse=True):
+                with st.expander(f"📦 {pkg_name} ({info['manager']}) - {len(info['versions'])} versions"):
+                    st.markdown(f"**Versions detected:** {', '.join(sorted(info['versions']))}")
+                    st.markdown(f"**Used in {len(info['repos'])} repositories:**")
+                    for repo in sorted(info['repos']):
+                        st.markdown(f"- {repo}")
+                    st.warning("💡 **Recommendation:** Standardize on a single version to ensure consistency.")
+        else:
+            st.success("✅ No version conflicts detected! All packages use consistent versions.")
+    
+    with tab3:
+        st.markdown("### 📈 Most Popular Packages")
+        
+        # Sort by repo count
+        popular = sorted(all_deps.items(), key=lambda x: len(x[1]['repos']), reverse=True)[:20]
+        
+        if popular:
+            pkg_names = [name for name, _ in popular]
+            repo_counts = [len(info['repos']) for _, info in popular]
+            
+            # OneIdentity branded chart
+            fig = px.bar(
+                y=pkg_names,
+                x=repo_counts,
+                orientation='h',
+                title="Top 20 Most Used Packages",
+                labels={'x': 'Number of Repositories', 'y': 'Package'},
+                color=repo_counts,
+                color_continuous_scale=[[0, '#aed6f1'], [0.5, '#3498db'], [1, '#1b3a5c']]  # OneIdentity blues
+            )
+            fig.update_layout(height=700, showlegend=False)
+            st.plotly_chart(fig, use_container_width=True)
+            
+            # Table
+            popular_df = pd.DataFrame([
+                {
+                    'Rank': i+1,
+                    'Package': name,
+                    'Manager': info['manager'],
+                    'Repos': len(info['repos']),
+                    'Versions': ', '.join(sorted(info['versions']))
+                }
+                for i, (name, info) in enumerate(popular)
+            ])
+            st.dataframe(popular_df, use_container_width=True)
+
+
+def show_history_page():
+    """Display scan history from workspace database."""
+    
+    st.markdown("## 📚 Scan History")
+    st.markdown("View, load, and manage your previous scans")
+    
+    if 'workspace_manager' not in st.session_state:
+        st.error("❌ Workspace manager not initialized.")
+        return
+    
+    wm = st.session_state.workspace_manager
+    
+    # Stats
+    stats = wm.get_stats()
+    
+    col1, col2, col3, col4 = st.columns(4)
+    
+    with col1:
+        st.metric("Total Scans", stats['total_scans'])
+    
+    with col2:
+        st.metric("Unique Targets", stats['unique_targets'])
+    
+    with col3:
+        st.metric("Database Size", f"{stats['database_size_mb']:.2f} MB")
+    
+    with col4:
+        if st.button("🗑️ Clear History", help="Delete all scans except the latest"):
+            deleted = wm.clear_history(keep_latest=True)
+            st.success(f"✅ Deleted {deleted} old scans")
+            st.rerun()
+    
+    st.markdown("---")
+    
+    # List scans
+    scans = wm.list_scans()
+    
+    if not scans:
+        st.info("ℹ️ No scans found. Run a scan to build your history.")
+        return
+    
+    st.markdown("### 📋 Scan History")
+    
+    for scan in scans:
+        badge = "🟢 Latest" if scan['is_latest'] else ""
+        
+        with st.expander(f"{'⭐ ' if scan['is_latest'] else ''}**{scan['name']}** {badge}", expanded=scan['is_latest']):
+            col_info, col_actions = st.columns([3, 1])
+            
+            with col_info:
+                st.markdown(f"**Type:** {scan['scan_type'].title()}")
+                st.markdown(f"**Target:** `{scan['target']}`")
+                st.markdown(f"**Created:** {scan['created_at']}")
+                st.markdown(f"**Repositories:** {scan['total_repos']}")
+                st.markdown(f"**Scan ID:** #{scan['id']}")
+            
+            with col_actions:
+                if st.button("📂 Load", key=f"load_{scan['id']}"):
+                    catalog = wm.get_scan(scan['id'])
+                    if catalog:
+                        st.session_state.catalog_data = catalog
+                        st.session_state.scan_complete = True
+                        st.session_state.current_page = "📊 View Results"
+                        st.success(f"✅ Loaded scan #{scan['id']}")
+                        st.rerun()
+                
+                if st.button("📥 Export", key=f"export_{scan['id']}"):
+                    output_path = Path(tempfile.gettempdir()) / f"scan_{scan['id']}_export.json"
+                    if wm.export_scan(scan['id'], str(output_path)):
+                        with open(output_path, 'r') as f:
+                            st.download_button(
+                                label="Download JSON",
+                                data=f.read(),
+                                file_name=f"scan_{scan['id']}.json",
+                                mime="application/json",
+                                key=f"download_{scan['id']}"
+                            )
+                
+                if not scan['is_latest']:
+                    if st.button("🗑️ Delete", key=f"delete_{scan['id']}"):
+                        if wm.delete_scan(scan['id']):
+                            st.success(f"✅ Deleted scan #{scan['id']}")
+                            st.rerun()
+    
+    # Import scan
+    st.markdown("---")
+    st.markdown("### 📤 Import Scan")
+    
+    uploaded_file = st.file_uploader("Upload a scan JSON file", type=['json'])
+    if uploaded_file:
+        try:
+            catalog_data = json.load(uploaded_file)
+            scan_id = wm.save_scan(catalog_data, name=f"Imported: {uploaded_file.name}")
+            st.success(f"✅ Scan imported successfully! (ID: {scan_id})")
+            st.rerun()
+        except Exception as e:
+            st.error(f"❌ Error importing scan: {e}")
 
 
 if __name__ == "__main__":
