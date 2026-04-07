@@ -73,33 +73,39 @@ st.markdown("""
         max-width: 1400px;
     }
     
-    /* Sidebar - Apple style */
+    /* Sidebar - Properly readable */
     [data-testid="stSidebar"] {
-        background: #2c3e50;
+        background: #2c3e50 !important;
+    }
+    [data-testid="stSidebar"] * {
+        color: #ffffff !important;
     }
     [data-testid="stSidebar"] .stRadio label {
         color: #ffffff !important;
-        font-weight: 400;
-        font-size: 15px;
-        padding: 0.7rem 1.2rem;
-        border-radius: 6px;
-        transition: all 0.2s ease;
-        letter-spacing: -0.01em;
+        font-weight: 400 !important;
+        font-size: 15px !important;
+        padding: 0.8rem 1.2rem !important;
+        border-radius: 6px !important;
+        transition: all 0.2s ease !important;
+        letter-spacing: 0 !important;
     }
     [data-testid="stSidebar"] .stRadio label:hover {
-        background: rgba(255, 255, 255, 0.08);
+        background: rgba(255, 255, 255, 0.1) !important;
+    }
+    [data-testid="stSidebar"] .stRadio label span {
+        color: #ffffff !important;
     }
     [data-testid="stSidebar"] [data-baseweb="radio"] > div:first-child {
-        background: white;
+        background: white !important;
     }
-    [data-testid="stSidebar"] h1 {
+    [data-testid="stSidebar"] h1, [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 {
         color: #ffffff !important;
-        font-size: 17px !important;
+        font-size: 14px !important;
         font-weight: 600 !important;
-        padding: 1.5rem 1.2rem 1rem 1.2rem;
-        letter-spacing: -0.02em;
-        text-transform: uppercase;
-        opacity: 0.6;
+        padding: 1.5rem 1.2rem 1rem 1.2rem !important;
+        letter-spacing: 0.05em !important;
+        text-transform: uppercase !important;
+        opacity: 0.7 !important;
     }
     
     /* Cards and containers */
@@ -155,20 +161,21 @@ st.markdown("""
     
     /* Buttons */
     .stButton>button {
-        border-radius: 8px;
-        font-weight: 600;
-        padding: 0.6rem 1.5rem;
-        transition: all 0.3s ease;
-        border: none;
+        border-radius: 8px !important;
+        font-weight: 500 !important;
+        font-size: 16px !important;
+        padding: 0.75rem 2rem !important;
+        transition: all 0.2s ease !important;
+        border: none !important;
+        width: 100% !important;
     }
     .stButton>button[kind="primary"] {
-        background: var(--oi-medium-blue);
-        color: white;
+        background: #29629a !important;
+        color: white !important;
     }
     .stButton>button[kind="primary"]:hover {
-        background: var(--oi-dark-blue);
-        box-shadow: 0 4px 12px rgba(27, 58, 92, 0.3);
-        transform: translateY(-2px);
+        background: #1b3a5c !important;
+        box-shadow: 0 4px 12px rgba(41, 98, 154, 0.3) !important;
     }
     .stButton>button[kind="secondary"] {
         background: white;
@@ -295,12 +302,12 @@ def main():
     """Main application entry point."""
     
     # Clean centered header
-    col1, col2, col3 = st.columns([1, 2, 1])
+    col1, col2, col3 = st.columns([1.5, 1, 1.5])
     with col2:
         logo_path = Path(__file__).parent / "assets" / "oneidentity-logo.png"
         if logo_path.exists():
-            st.image(str(logo_path), use_column_width=True)
-        st.markdown('<div style="text-align: center; color: #86868b; font-size: 1.1rem; margin-top: 0.5rem; font-weight: 400;">Software Catalog & Compliance Platform</div>', unsafe_allow_html=True)
+            st.image(str(logo_path), width=250)
+        st.markdown('<div style="text-align: center; color: #86868b; font-size: 1rem; margin-top: 0.5rem; font-weight: 400; letter-spacing: 0.02em;">Software Catalog & Compliance Platform</div>', unsafe_allow_html=True)
     
     st.markdown("<div style='margin-bottom: 2rem;'></div>", unsafe_allow_html=True)
     
