@@ -237,16 +237,120 @@ def _export_catalog(catalog_data: dict, format: str, output: str, scan_path: str
 
 
 @cli.command()
+@click.option('--org', '-o', help='GitHub organization name')
+@click.option('--user', '-u', help='GitHub username')
+@click.option('--repo', '-r', help='Single repository (format: owner/repo)')
+@click.option('--token', '-t', help='GitHub personal access token (or set GITHUB_TOKEN env var)')
+@click.option('--format', '-f', default='json', help='Output format: json, csv, excel, html, or all')
+@click.option('--output', help='Output file path')
+@click.option('--verbose', '-v', is_flag=True, help='Verbose output')
+def scan_github(org: str, user: str, repo: str, token: str, format: str, output: str, verbose: bool):
+    """
+    Scan GitHub repositories without cloning them.
+    
+    Scan an organization:
+        reposcope scan-github --org OneLogin --token YOUR_TOKEN
+    
+    Scan a user's repos:
+        reposcope scan-github --user username --token YOUR_TOKEN
+    
+    Scan a single repo:
+        reposcope scan-github --repo owner/repo-name --token YOUR_TOKEN
+    
+    Generate HTML dashboard:
+        reposcope scan-github --org YourOrg --format html
+    """
+    from reposcope.github_client.api_client import GitHubClient
+    from reposcope.github_client.remote_scanner import RemoteRepoScanner
+    
+    click.echo("🐙 RepoScope - GitHub Remote Scanner")
+    click.echo("")
+    
+    # Create GitHub client
+    github_client = GitHubClient(token)
+    click.echo("")
+    
+    # Get repositories
+    repos = []
+    if org:
+        click.echo(f"Fetching repositories for organization: {org}")
+        repos = github_client.get_organization_repos(org)
+    elif user:
+        click.echo(f"Fetching repositories for user: {user}")
+        repos = github_client.get_user_repos(user)
+    elif repo:
+        click.echo(f"Fetching repository: {repo}")
+        single_repo = github_client.get_repo_by_name(repo)
+        if single_repo:
+            repos = [single_repo]
+    else:
+        click.echo("❌ Error: Must specify --org, --user, or --repo", err=True)
+        sys.exit(1)
+    
+    if not repos:
+        click.echo("❌ No repositories found.", err=True)
+        sys.exit(1)
+    
+    click.echo("")
+    
+    # Scan repositories
+    scanner = RemoteRepoScanner(github_client)
+    catalog_data = {
+        'catalog_metadata': {
+            'generated_at': datetime.now().isoformat(),
+            'source': 'github_api',
+            'total_repos': len(repos)
+        },
+        'repositories': []
+    }
+    
+    if org:
+        catalog_data['catalog_metadata']['organization'] = org
+    elif user:
+        catalog_data['catalog_metadata']['user'] = user
+    
+    with click.progressbar(repos, label='Scanning repositories') as bar:
+        for repo in bar:
+            try:
+                if verbose:
+                    click.echo(f"\nScanning: {repo.full_name}")
+                
+                repo_data = scanner.scan_repository(repo)
+                catalog_data['repositories'].append(repo_data)
+            except Exception as e:
+                click.echo(f"\n⚠️  Error scanning {repo.full_name}: {e}", err=True)
+                if verbose:
+                    import traceback
+                    traceback.print_exc()
+    
+    click.echo("")
+    click.echo("✓ Scanning complete")
+    click.echo("")
+    
+    # Export data
+    formats = format.lower().split(',')
+    if 'all' in formats:
+        formats = ['json', 'csv', 'excel', 'html']
+    
+    for fmt in formats:
+        fmt = fmt.strip()
+        _export_catalog(catalog_data, fmt, output, org or user or repo)
+    
+    click.echo("")
+    click.echo("✨ Done!")
+
+
+@cli.command()
 @click.argument('catalog_file', type=click.Path(exists=True))
 @click.option('--port', '-p', default=8000, help='Port to run the server on')
 def serve(catalog_file: str, port: int):
     """
-    Start a web server to view the catalog (Coming in Phase 2).
+    Start a web server to view the catalog (Coming soon).
     
     Example:
         reposcope serve catalog.json --port 8000
     """
-    click.echo("🚧 Web server feature coming soon in Phase 2!")
+    click.echo("🚧 Web server feature coming soon!")
     click.echo("💡 For now, use the HTML dashboard: reposcope scan <path> --format html")
 
 
