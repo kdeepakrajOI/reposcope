@@ -341,9 +341,11 @@ class HTMLExporter:
         # Prepare template data
         template_data = self._prepare_template_data()
         
-        # Render template
-        template = Template(HTML_TEMPLATE)
-        template.globals['format_number'] = self._format_number
+        # Render template with custom filter
+        from jinja2 import Environment
+        env = Environment()
+        env.filters['format_number'] = self._format_number
+        template = env.from_string(HTML_TEMPLATE)
         html_content = template.render(**template_data)
         
         # Write to file
