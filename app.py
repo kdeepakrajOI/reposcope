@@ -77,16 +77,30 @@ def main():
     
     # Sidebar navigation
     st.sidebar.title("Navigation")
-    page = st.sidebar.radio(
-        "Choose Analysis Type:",
-        ["🏠 Home", "💻 Local Repositories", "🐙 GitHub Repositories", "📊 View Results"]
-    )
     
     # Initialize session state
     if 'catalog_data' not in st.session_state:
         st.session_state.catalog_data = None
     if 'scan_complete' not in st.session_state:
         st.session_state.scan_complete = False
+    if 'current_page' not in st.session_state:
+        st.session_state.current_page = "🏠 Home"
+    
+    # Check if we need to navigate from button click
+    if 'navigate_to' in st.session_state and st.session_state.navigate_to:
+        st.session_state.current_page = st.session_state.navigate_to
+        st.session_state.navigate_to = None
+    
+    # Radio button reflects current page
+    page = st.sidebar.radio(
+        "Choose Analysis Type:",
+        ["🏠 Home", "💻 Local Repositories", "🐙 GitHub Repositories", "📊 View Results"],
+        index=["🏠 Home", "💻 Local Repositories", "🐙 GitHub Repositories", "📊 View Results"].index(st.session_state.current_page)
+    )
+    
+    # Update current page if radio changed
+    if page != st.session_state.current_page:
+        st.session_state.current_page = page
     
     # Page routing
     if page == "🏠 Home":
@@ -117,7 +131,7 @@ def show_home_page():
         **Best for:** Detailed analysis of cloned repositories
         """)
         if st.button("Start Local Scan", key="home_local", type="primary"):
-            st.session_state.page = "💻 Local Repositories"
+            st.session_state.navigate_to = "💻 Local Repositories"
             st.rerun()
     
     with col2:
@@ -133,7 +147,7 @@ def show_home_page():
         **Best for:** Quick overview of many repositories
         """)
         if st.button("Start GitHub Scan", key="home_github", type="primary"):
-            st.session_state.page = "🐙 GitHub Repositories"
+            st.session_state.navigate_to = "🐙 GitHub Repositories"
             st.rerun()
     
     st.markdown("---")
