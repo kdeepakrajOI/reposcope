@@ -254,16 +254,22 @@ class LicenseDetector:
         
         return licenses
     
-    def _get_pypi_licenses(self, pip_deps: List) -> List[Dict]:
+    def _get_pypi_licenses(self, pip_deps) -> List[Dict]:
         """Get licenses for PyPI packages.
         
         Args:
-            pip_deps: List of pip dependencies
+            pip_deps: List or dict of pip dependencies
             
         Returns:
             List of dicts with package info and licenses
         """
         licenses = []
+        
+        # Handle different data structures
+        if isinstance(pip_deps, dict):
+            pip_deps = list(pip_deps.values()) if pip_deps else []
+        elif not isinstance(pip_deps, list):
+            return licenses
         
         for package_info in pip_deps[:50]:  # Limit to 50
             package_name = package_info if isinstance(package_info, str) else package_info.get('name', '')
