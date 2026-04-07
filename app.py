@@ -30,7 +30,7 @@ from reposcope.persistence.workspace_manager import WorkspaceManager
 
 # Page configuration
 st.set_page_config(
-    page_title="RepoScope - OneIdentity Software Catalog",
+    page_title="RepoScope - One Identity Software Catalog",
     page_icon="🔍",
     layout="wide",
     initial_sidebar_state="expanded"
@@ -134,7 +134,7 @@ def main():
             st.image(str(logo_path), width=150)
     
     with col_title:
-        st.markdown('<div class="main-header">🔍 RepoScope <span class="brand-badge">OneIdentity</span></div>', unsafe_allow_html=True)
+        st.markdown('<div class="main-header">🔍 RepoScope <span class="brand-badge">One Identity</span></div>', unsafe_allow_html=True)
         st.markdown('<div class="sub-header">Software Catalog & Compliance Platform</div>', unsafe_allow_html=True)
     
     # Sidebar navigation
