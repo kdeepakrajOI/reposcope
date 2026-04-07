@@ -48,6 +48,16 @@ See [WEB_UI_GUIDE.md](WEB_UI_GUIDE.md) for details.
 - 💾 **Download exports** - One-click file downloads
 - 👥 **No technical skills needed** - Perfect for everyone!
 
+### Phase 4: Security & Compliance 🔒 LATEST!
+- ⚖️ **License Detection** - Identify repository and dependency licenses (SPDX standard)
+- 🔍 **Vulnerability Scanning** - Check dependencies against OSV database (powered by OSV.dev)
+- 🚨 **CVE Tracking** - Detect known security vulnerabilities (CRITICAL, HIGH, MEDIUM, LOW)
+- 📦 **Transitive Dependencies** - Parse lockfiles for complete dependency trees
+- 📊 **Compliance Risks** - Flag license/security conflicts
+- 📄 **SBOM Generation** - Export CycloneDX and SPDX Software Bill of Materials
+- 🎯 **Risk Scoring** - Calculate security risk scores per repository
+- 💡 **Actionable Recommendations** - Get security fix suggestions
+
 ## Installation
 
 ```bash

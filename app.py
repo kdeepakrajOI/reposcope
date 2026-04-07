@@ -16,11 +16,15 @@ from reposcope.scanner.language_detector import LanguageDetector
 from reposcope.scanner.dependency_parser import DependencyParser
 from reposcope.scanner.tech_stack_analyzer import TechStackAnalyzer
 from reposcope.scanner.metrics_calculator import MetricsCalculator
+from reposcope.scanner.license_detector import LicenseDetector
+from reposcope.scanner.vulnerability_scanner import VulnerabilityScanner
+from reposcope.scanner.lockfile_parser import LockfileParser
 from reposcope.github_client.api_client import GitHubClient
 from reposcope.github_client.remote_scanner import RemoteRepoScanner
 from reposcope.exporters.json_exporter import JSONExporter
 from reposcope.exporters.csv_exporter import CSVExporter
 from reposcope.exporters.html_exporter import HTMLExporter
+from reposcope.exporters.sbom_exporter import SBOMExporter
 
 
 # Page configuration
@@ -94,8 +98,8 @@ def main():
     # Radio button reflects current page
     page = st.sidebar.radio(
         "Choose Analysis Type:",
-        ["🏠 Home", "💻 Local Repositories", "🐙 GitHub Repositories", "📊 View Results"],
-        index=["🏠 Home", "💻 Local Repositories", "🐙 GitHub Repositories", "📊 View Results"].index(st.session_state.current_page)
+        ["🏠 Home", "💻 Local Repositories", "🐙 GitHub Repositories", "📊 View Results", "🔒 Security Insights"],
+        index=["🏠 Home", "💻 Local Repositories", "🐙 GitHub Repositories", "📊 View Results", "🔒 Security Insights"].index(st.session_state.current_page) if st.session_state.current_page in ["🏠 Home", "💻 Local Repositories", "🐙 GitHub Repositories", "📊 View Results", "🔒 Security Insights"] else 0
     )
     
     # Update current page if radio changed
@@ -111,6 +115,8 @@ def main():
         show_github_scan_page()
     elif page == "📊 View Results":
         show_results_page()
+    elif page == "🔒 Security Insights":
+        show_security_page()
 
 
 def show_home_page():
@@ -215,20 +221,19 @@ def show_local_scan_page():
             st.error("❌ Please enter a valid directory path!")
             return
         
-        with st.spinner("🔍 Scanning repositories... This may take a few minutes."):
-            try:
-                catalog_data = scan_local_repositories(scan_path, max_depth)
-                st.session_state.catalog_data = catalog_data
-                st.session_state.scan_complete = True
-                st.success(f"✅ Scan complete! Found {len(catalog_data['repositories'])} repositories.")
-                
-                # Export files
-                export_results(catalog_data, export_format, "local")
-                
-            except Exception as e:
-                st.error(f"❌ Error during scanning: {e}")
-                import traceback
-                st.code(traceback.format_exc())
+        try:
+            catalog_data = scan_local_repositories(scan_path, max_depth)
+            st.session_state.catalog_data = catalog_data
+            st.session_state.scan_complete = True
+            st.success(f"✅ Scan complete! Found {len(catalog_data['repositories'])} repositories.")
+            
+            # Export files
+            export_results(catalog_data, export_format, "local")
+            
+        except Exception as e:
+            st.error(f"❌ Error during scanning: {e}")
+            import traceback
+            st.code(traceback.format_exc())
 
 
 def show_github_scan_page():
@@ -293,22 +298,21 @@ def show_github_scan_page():
             st.error("❌ Please enter a target to scan!")
             return
         
-        with st.spinner("🔍 Scanning GitHub repositories..."):
-            try:
-                catalog_data = scan_github_repositories(
-                    scan_type.lower(),
-                    target,
-                    github_token if github_token else None,
-                    verbose
-                )
-                st.session_state.catalog_data = catalog_data
-                st.session_state.scan_complete = True
-                st.success(f"✅ Scan complete! Found {len(catalog_data['repositories'])} repositories.")
-                
-                # Export files
-                export_results(catalog_data, export_format, "github")
-                
-            except Exception as e:
+        try:
+            catalog_data = scan_github_repositories(
+                scan_type.lower(),
+                target,
+                github_token if github_token else None,
+                verbose
+            )
+            st.session_state.catalog_data = catalog_data
+            st.session_state.scan_complete = True
+            st.success(f"✅ Scan complete! Found {len(catalog_data['repositories'])} repositories.")
+            
+            # Export files
+            export_results(catalog_data, export_format, "github")
+            
+        except Exception as e:
                 st.error(f"❌ Error during scanning: {e}")
                 if verbose:
                     import traceback
@@ -365,6 +369,9 @@ def scan_local_repositories(path: str, max_depth: int):
     if not repos:
         raise ValueError("No Git repositories found in the specified path")
     
+    # Initialize security scanners
+    vuln_scanner = VulnerabilityScanner()
+    
     # Scan each repository
     catalog_data = {
         'catalog_metadata': {
@@ -397,6 +404,24 @@ def scan_local_repositories(path: str, max_depth: int):
         metrics_calc = MetricsCalculator(repo_path)
         metrics = metrics_calc.calculate_metrics()
         
+        # Security Analysis (NEW)
+        status_text.text(f"Security scan: {repo_info['name']} ({i+1}/{len(repos)})")
+        
+        # License detection
+        license_detector = LicenseDetector(repo_path)
+        repo_license = license_detector.detect_repo_license()
+        dep_licenses = license_detector.get_dependency_licenses(dependencies)
+        license_summary = license_detector.get_license_summary(repo_license, dep_licenses)
+        
+        # Vulnerability scanning
+        vulnerabilities = vuln_scanner.scan_dependencies(dependencies)
+        security_report = vuln_scanner.generate_security_report(vulnerabilities)
+        
+        # Transitive dependencies from lockfiles
+        lockfile_parser = LockfileParser(repo_path)
+        lockfile_deps = lockfile_parser.parse_all_lockfiles()
+        dep_stats = lockfile_parser.get_dependency_stats(lockfile_deps)
+        
         repo_data = {
             'name': repo_info['name'],
             'path': repo_path,
@@ -410,6 +435,14 @@ def scan_local_repositories(path: str, max_depth: int):
                 'has_git': repo_info.get('has_git', False),
                 'current_branch': repo_info.get('current_branch', ''),
                 'last_commit_date': repo_info.get('last_commit_date', ''),
+            },
+            # NEW: Security data
+            'security': {
+                'license': license_summary,
+                'vulnerabilities': vulnerabilities,
+                'security_report': security_report,
+                'lockfile_dependencies': lockfile_deps,
+                'dependency_stats': dep_stats
             }
         }
         
@@ -736,6 +769,289 @@ def show_metrics_charts(repos):
         )
         fig.update_xaxes(tickangle=45)
         st.plotly_chart(fig, use_container_width=True)
+
+
+def show_security_page():
+    """Display security insights from scanned repositories."""
+    
+    st.markdown("## 🔒 Security & Compliance Insights")
+    
+    if not st.session_state.catalog_data:
+        st.warning("⚠️ No scan data available. Please run a scan first.")
+        return
+    
+    repos = st.session_state.catalog_data.get('repositories', [])
+    
+    # Filter repos with security data
+    repos_with_security = [r for r in repos if 'security' in r]
+    
+    if not repos_with_security:
+        st.info("ℹ️ No security data available. Security scanning is only available for local scans.")
+        return
+    
+    # Summary metrics
+    st.markdown("### 📊 Security Overview")
+    
+    col1, col2, col3, col4 = st.columns(4)
+    
+    # Calculate aggregate metrics
+    total_vulns = 0
+    critical_vulns = 0
+    high_vulns = 0
+    repos_with_vulns = 0
+    
+    for repo in repos_with_security:
+        security = repo.get('security', {})
+        sec_report = security.get('security_report', {})
+        total_vulns += sec_report.get('total_vulnerabilities', 0)
+        severity = sec_report.get('severity_breakdown', {})
+        critical_vulns += severity.get('CRITICAL', 0)
+        high_vulns += severity.get('HIGH', 0)
+        if sec_report.get('total_vulnerabilities', 0) > 0:
+            repos_with_vulns += 1
+    
+    with col1:
+        st.metric("Total Vulnerabilities", total_vulns, 
+                 delta=f"{repos_with_vulns} repos affected" if repos_with_vulns > 0 else "All clear",
+                 delta_color="inverse")
+    
+    with col2:
+        st.metric("Critical", critical_vulns, 
+                 delta="Immediate action required" if critical_vulns > 0 else "None",
+                 delta_color="inverse")
+    
+    with col3:
+        st.metric("High Severity", high_vulns,
+                 delta="Update soon" if high_vulns > 0 else "None",
+                 delta_color="inverse")
+    
+    with col4:
+        avg_risk = sum(r.get('security', {}).get('security_report', {}).get('risk_score', 0) 
+                      for r in repos_with_security) / len(repos_with_security) if repos_with_security else 0
+        risk_level = "🔴 HIGH" if avg_risk > 20 else "🟡 MEDIUM" if avg_risk > 5 else "🟢 LOW"
+        st.metric("Average Risk Score", f"{avg_risk:.1f}", risk_level)
+    
+    st.markdown("---")
+    
+    # Tabs for different security aspects
+    tab1, tab2, tab3, tab4 = st.tabs(["🔍 Vulnerabilities", "⚖️ License Compliance", "📦 Dependencies", "📄 SBOM Export"])
+    
+    with tab1:
+        st.markdown("### 🔍 Vulnerability Details")
+        
+        # Vulnerability breakdown by severity
+        severity_data = {'CRITICAL': critical_vulns, 'HIGH': high_vulns}
+        for repo in repos_with_security:
+            sec_report = repo.get('security', {}).get('security_report', {})
+            severity = sec_report.get('severity_breakdown', {})
+            severity_data['MEDIUM'] = severity_data.get('MEDIUM', 0) + severity.get('MEDIUM', 0)
+            severity_data['LOW'] = severity_data.get('LOW', 0) + severity.get('LOW', 0)
+        
+        if sum(severity_data.values()) > 0:
+            fig = px.pie(
+                values=list(severity_data.values()),
+                names=list(severity_data.keys()),
+                title="Vulnerabilities by Severity",
+                color=list(severity_data.keys()),
+                color_discrete_map={'CRITICAL': '#e74c3c', 'HIGH': '#f39c12', 'MEDIUM': '#f1c40f', 'LOW': '#3498db'}
+            )
+            st.plotly_chart(fig, use_container_width=True)
+            
+            # Top vulnerable repos
+            st.markdown("#### 🚨 Most Vulnerable Repositories")
+            vuln_repos = []
+            for repo in repos_with_security:
+                sec_report = repo.get('security', {}).get('security_report', {})
+                if sec_report.get('total_vulnerabilities', 0) > 0:
+                    vuln_repos.append({
+                        'Repository': repo.get('name', 'Unknown'),
+                        'Total Vulns': sec_report.get('total_vulnerabilities', 0),
+                        'Critical': sec_report.get('severity_breakdown', {}).get('CRITICAL', 0),
+                        'High': sec_report.get('severity_breakdown', {}).get('HIGH', 0),
+                        'Risk Score': sec_report.get('risk_score', 0),
+                        'Risk Level': sec_report.get('risk_level', 'UNKNOWN')
+                    })
+            
+            if vuln_repos:
+                df = pd.DataFrame(vuln_repos).sort_values('Risk Score', ascending=False)
+                st.dataframe(df, use_container_width=True)
+                
+                # Show recommendations for top repo
+                top_repo = max(repos_with_security, 
+                             key=lambda r: r.get('security', {}).get('security_report', {}).get('risk_score', 0))
+                recommendations = top_repo.get('security', {}).get('security_report', {}).get('recommendations', [])
+                if recommendations:
+                    st.markdown("#### 💡 Recommendations")
+                    for rec in recommendations:
+                        st.info(rec)
+        else:
+            st.success("✅ No vulnerabilities detected! Your dependencies are secure.")
+    
+    with tab2:
+        st.markdown("### ⚖️ License Compliance")
+        
+        # License breakdown
+        license_counts = {}
+        category_counts = {}
+        compliance_risks = []
+        
+        for repo in repos_with_security:
+            license_info = repo.get('security', {}).get('license', {})
+            
+            # Repo license
+            repo_lic = license_info.get('repository_license', {}).get('license', 'Unknown')
+            license_counts[repo_lic] = license_counts.get(repo_lic, 0) + 1
+            
+            # Dependency licenses
+            for pm, licenses in license_info.get('license_breakdown', {}).items():
+                category_counts[pm] = category_counts.get(pm, 0) + licenses
+            
+            # Collect risks
+            risks = license_info.get('compliance_risks', [])
+            if risks:
+                compliance_risks.extend([{**risk, 'repo': repo.get('name', 'Unknown')} for risk in risks])
+        
+        col1, col2 = st.columns(2)
+        
+        with col1:
+            if license_counts:
+                fig = px.pie(
+                    values=list(license_counts.values()),
+                    names=list(license_counts.keys()),
+                    title="Repository Licenses"
+                )
+                st.plotly_chart(fig, use_container_width=True)
+        
+        with col2:
+            if category_counts:
+                fig = px.bar(
+                    x=list(category_counts.keys()),
+                    y=list(category_counts.values()),
+                    title="Dependency License Usage",
+                    labels={'x': 'License Type', 'y': 'Count'}
+                )
+                st.plotly_chart(fig, use_container_width=True)
+        
+        # Compliance risks
+        if compliance_risks:
+            st.markdown("#### ⚠️ Compliance Risks")
+            for risk in compliance_risks[:10]:  # Show top 10
+                severity = risk.get('severity', 'medium')
+                icon = "🔴" if severity == 'high' else "🟡"
+                st.warning(f"{icon} **{risk.get('repo')}**: {risk.get('risk')}")
+                if 'recommendation' in risk:
+                    st.caption(f"→ {risk.get('recommendation')}")
+        else:
+            st.success("✅ No compliance risks detected!")
+    
+    with tab3:
+        st.markdown("### 📦 Dependency Analysis")
+        
+        # Dependency stats
+        total_deps = 0
+        total_lockfile_deps = 0
+        by_pm = {}
+        
+        for repo in repos_with_security:
+            dep_stats = repo.get('security', {}).get('dependency_stats', {})
+            total_deps += len(repo.get('dependencies', {}))
+            total_lockfile_deps += dep_stats.get('total_dependencies', 0)
+            
+            for pm, count in dep_stats.get('by_package_manager', {}).items():
+                by_pm[pm] = by_pm.get(pm, 0) + count
+        
+        col1, col2, col3 = st.columns(3)
+        
+        with col1:
+            st.metric("Direct Dependencies", total_deps)
+        
+        with col2:
+            st.metric("Total Dependencies (incl. transitive)", total_lockfile_deps)
+        
+        with col3:
+            transitive = total_lockfile_deps - total_deps if total_lockfile_deps > total_deps else 0
+            st.metric("Transitive Dependencies", transitive)
+        
+        # Dependencies by package manager
+        if by_pm:
+            fig = px.bar(
+                x=list(by_pm.keys()),
+                y=list(by_pm.values()),
+                title="Dependencies by Package Manager",
+                labels={'x': 'Package Manager', 'y': 'Total Dependencies'},
+                color=list(by_pm.values()),
+                color_continuous_scale='Blues'
+            )
+            st.plotly_chart(fig, use_container_width=True)
+    
+    with tab4:
+        st.markdown("### 📄 SBOM Export")
+        st.markdown("Generate Software Bill of Materials (SBOM) in standard formats.")
+        
+        col1, col2 = st.columns(2)
+        
+        with col1:
+            st.markdown("#### CycloneDX Format")
+            st.markdown("Industry-standard SBOM format supported by OWASP")
+            if st.button("Generate CycloneDX SBOM", key="gen_cyclonedx"):
+                try:
+                    sbom_exporter = SBOMExporter()
+                    output_dir = Path(tempfile.gettempdir()) / "reposcope_sboms"
+                    output_dir.mkdir(exist_ok=True)
+                    
+                    for repo in repos_with_security[:1]:  # Demo: first repo only
+                        output_path = output_dir / f"{repo.get('name', 'unknown')}_sbom_cyclonedx.json"
+                        sbom_path = sbom_exporter.export_cyclonedx(
+                            repo,
+                            repo.get('dependencies', {}),
+                            repo.get('security', {}).get('license', {}),
+                            repo.get('security', {}).get('vulnerabilities', {}),
+                            str(output_path)
+                        )
+                        
+                        st.success(f"✅ CycloneDX SBOM generated!")
+                        
+                        # Download button
+                        with open(sbom_path, 'r') as f:
+                            st.download_button(
+                                label="📥 Download CycloneDX SBOM",
+                                data=f.read(),
+                                file_name=f"{repo.get('name', 'unknown')}_sbom.json",
+                                mime="application/json"
+                            )
+                except Exception as e:
+                    st.error(f"Error generating SBOM: {e}")
+        
+        with col2:
+            st.markdown("#### SPDX Format")
+            st.markdown("Linux Foundation standard for software supply chain")
+            if st.button("Generate SPDX SBOM", key="gen_spdx"):
+                try:
+                    sbom_exporter = SBOMExporter()
+                    output_dir = Path(tempfile.gettempdir()) / "reposcope_sboms"
+                    output_dir.mkdir(exist_ok=True)
+                    
+                    for repo in repos_with_security[:1]:  # Demo: first repo only
+                        output_path = output_dir / f"{repo.get('name', 'unknown')}_sbom_spdx.json"
+                        sbom_path = sbom_exporter.export_spdx(
+                            repo,
+                            repo.get('dependencies', {}),
+                            repo.get('security', {}).get('license', {}),
+                            str(output_path)
+                        )
+                        
+                        st.success(f"✅ SPDX SBOM generated!")
+                        
+                        # Download button
+                        with open(sbom_path, 'r') as f:
+                            st.download_button(
+                                label="📥 Download SPDX SBOM",
+                                data=f.read(),
+                                file_name=f"{repo.get('name', 'unknown')}_sbom_spdx.json",
+                                mime="application/json"
+                            )
+                except Exception as e:
+                    st.error(f"Error generating SBOM: {e}")
 
 
 if __name__ == "__main__":
