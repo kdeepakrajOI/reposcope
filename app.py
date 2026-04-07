@@ -1,0 +1,728 @@
+"""Streamlit Web UI for RepoScope - User-friendly interface for software catalog generation"""
+
+import streamlit as st
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
+from pathlib import Path
+import json
+import os
+from datetime import datetime
+import tempfile
+
+# Import RepoScope modules
+from reposcope.scanner.repo_finder import RepoFinder
+from reposcope.scanner.language_detector import LanguageDetector
+from reposcope.scanner.dependency_parser import DependencyParser
+from reposcope.scanner.tech_stack_analyzer import TechStackAnalyzer
+from reposcope.scanner.metrics_calculator import MetricsCalculator
+from reposcope.github_client.api_client import GitHubClient
+from reposcope.github_client.remote_scanner import RemoteRepoScanner
+from reposcope.exporters.json_exporter import JSONExporter
+from reposcope.exporters.csv_exporter import CSVExporter
+from reposcope.exporters.html_exporter import HTMLExporter
+
+
+# Page configuration
+st.set_page_config(
+    page_title="RepoScope - Software Catalog Generator",
+    page_icon="🔍",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
+# Custom CSS
+st.markdown("""
+    <style>
+    .main-header {
+        font-size: 3rem;
+        font-weight: bold;
+        color: #1b3a5c;
+        text-align: center;
+        margin-bottom: 1rem;
+    }
+    .sub-header {
+        font-size: 1.2rem;
+        color: #666;
+        text-align: center;
+        margin-bottom: 2rem;
+    }
+    .stat-card {
+        background: linear-gradient(135deg, #1b3a5c 0%, #29629a 100%);
+        color: white;
+        padding: 1.5rem;
+        border-radius: 10px;
+        text-align: center;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+    }
+    .stat-value {
+        font-size: 2.5rem;
+        font-weight: bold;
+        margin-bottom: 0.5rem;
+    }
+    .stat-label {
+        font-size: 1rem;
+        opacity: 0.9;
+    }
+    </style>
+""", unsafe_allow_html=True)
+
+
+def main():
+    """Main application entry point."""
+    
+    # Header
+    st.markdown('<div class="main-header">🔍 RepoScope</div>', unsafe_allow_html=True)
+    st.markdown('<div class="sub-header">Software Catalog Generator - Analyze Local & GitHub Repositories</div>', unsafe_allow_html=True)
+    
+    # Sidebar navigation
+    st.sidebar.title("Navigation")
+    page = st.sidebar.radio(
+        "Choose Analysis Type:",
+        ["🏠 Home", "💻 Local Repositories", "🐙 GitHub Repositories", "📊 View Results"]
+    )
+    
+    # Initialize session state
+    if 'catalog_data' not in st.session_state:
+        st.session_state.catalog_data = None
+    if 'scan_complete' not in st.session_state:
+        st.session_state.scan_complete = False
+    
+    # Page routing
+    if page == "🏠 Home":
+        show_home_page()
+    elif page == "💻 Local Repositories":
+        show_local_scan_page()
+    elif page == "🐙 GitHub Repositories":
+        show_github_scan_page()
+    elif page == "📊 View Results":
+        show_results_page()
+
+
+def show_home_page():
+    """Display the home page."""
+    
+    col1, col2 = st.columns(2)
+    
+    with col1:
+        st.markdown("### 💻 Local Repository Scanning")
+        st.markdown("""
+        **Analyze repositories on your computer:**
+        - Deep code analysis
+        - Exact line counts
+        - All file types
+        - Works offline
+        - No authentication needed
+        
+        **Best for:** Detailed analysis of cloned repositories
+        """)
+        if st.button("Start Local Scan", key="home_local", type="primary"):
+            st.session_state.page = "💻 Local Repositories"
+            st.rerun()
+    
+    with col2:
+        st.markdown("### 🐙 GitHub Repository Scanning")
+        st.markdown("""
+        **Analyze GitHub repositories remotely:**
+        - No cloning required
+        - Very fast scanning
+        - GitHub metadata (stars, forks)
+        - Organization support
+        - Public & private repos
+        
+        **Best for:** Quick overview of many repositories
+        """)
+        if st.button("Start GitHub Scan", key="home_github", type="primary"):
+            st.session_state.page = "🐙 GitHub Repositories"
+            st.rerun()
+    
+    st.markdown("---")
+    
+    # Features overview
+    st.markdown("### ✨ Key Features")
+    
+    col1, col2, col3, col4 = st.columns(4)
+    
+    with col1:
+        st.markdown("#### 🔍 Language Detection")
+        st.write("Automatically detect 25+ programming languages")
+    
+    with col2:
+        st.markdown("#### 📦 Dependencies")
+        st.write("Parse 9 package managers (npm, pip, maven, etc.)")
+    
+    with col3:
+        st.markdown("#### 🛠️ Tech Stack")
+        st.write("Identify 80+ frameworks and tools")
+    
+    with col4:
+        st.markdown("#### 📊 Metrics")
+        st.write("Code size, file counts, and statistics")
+    
+    st.markdown("---")
+    
+    # Quick stats if data exists
+    if st.session_state.catalog_data:
+        st.markdown("### 📈 Recent Scan Results")
+        show_quick_stats(st.session_state.catalog_data)
+
+
+def show_local_scan_page():
+    """Display the local repository scanning page."""
+    
+    st.markdown("## 💻 Local Repository Scanning")
+    st.markdown("Scan Git repositories on your local machine for detailed analysis.")
+    
+    # Input section
+    st.markdown("### 📁 Select Directory")
+    
+    # Default to Explore folder
+    default_path = r"C:\Users\DKarunak\OneDrive - Quest\Microsoft Teams Chat Files\Documents\GitHub\Explore"
+    
+    scan_path = st.text_input(
+        "Enter the path to scan:",
+        value=default_path,
+        help="Enter the full path to a directory containing Git repositories"
+    )
+    
+    col1, col2 = st.columns(2)
+    with col1:
+        max_depth = st.number_input("Maximum search depth:", min_value=1, max_value=10, value=5)
+    with col2:
+        export_format = st.multiselect(
+            "Export formats:",
+            ["JSON", "CSV", "Excel", "HTML"],
+            default=["JSON", "HTML"]
+        )
+    
+    # Scan button
+    if st.button("🚀 Start Scanning", type="primary", key="start_local_scan"):
+        if not scan_path or not Path(scan_path).exists():
+            st.error("❌ Please enter a valid directory path!")
+            return
+        
+        with st.spinner("🔍 Scanning repositories... This may take a few minutes."):
+            try:
+                catalog_data = scan_local_repositories(scan_path, max_depth)
+                st.session_state.catalog_data = catalog_data
+                st.session_state.scan_complete = True
+                st.success(f"✅ Scan complete! Found {len(catalog_data['repositories'])} repositories.")
+                
+                # Export files
+                export_results(catalog_data, export_format, "local")
+                
+            except Exception as e:
+                st.error(f"❌ Error during scanning: {e}")
+                import traceback
+                st.code(traceback.format_exc())
+
+
+def show_github_scan_page():
+    """Display the GitHub repository scanning page."""
+    
+    st.markdown("## 🐙 GitHub Repository Scanning")
+    st.markdown("Scan GitHub repositories without cloning them.")
+    
+    # Authentication
+    st.markdown("### 🔐 Authentication (Optional)")
+    
+    col1, col2 = st.columns([3, 1])
+    with col1:
+        github_token = st.text_input(
+            "GitHub Personal Access Token:",
+            type="password",
+            help="Optional for public repos. Required for private repos. Get one at github.com/settings/tokens",
+            placeholder="ghp_..."
+        )
+    with col2:
+        st.markdown("")
+        st.markdown("")
+        if st.button("ℹ️ How to get token"):
+            st.info("""
+            1. Go to github.com/settings/tokens
+            2. Click "Generate new token (classic)"
+            3. Select scopes:
+               - Public repos: No scopes needed
+               - Private repos: Check 'repo'
+            4. Copy the token (starts with 'ghp_')
+            """)
+    
+    # Scan options
+    st.markdown("### 🎯 What to Scan")
+    
+    scan_type = st.radio(
+        "Choose scan type:",
+        ["Organization", "User", "Single Repository"],
+        horizontal=True
+    )
+    
+    if scan_type == "Organization":
+        target = st.text_input("Organization name:", placeholder="e.g., facebook, microsoft, OneLogin")
+    elif scan_type == "User":
+        target = st.text_input("GitHub username:", placeholder="e.g., torvalds, octocat")
+    else:
+        target = st.text_input("Repository (owner/repo):", placeholder="e.g., facebook/react, torvalds/linux")
+    
+    col1, col2 = st.columns(2)
+    with col1:
+        export_format = st.multiselect(
+            "Export formats:",
+            ["JSON", "CSV", "Excel", "HTML"],
+            default=["JSON", "HTML"]
+        )
+    with col2:
+        verbose = st.checkbox("Verbose output", value=False)
+    
+    # Scan button
+    if st.button("🚀 Start Scanning", type="primary", key="start_github_scan"):
+        if not target:
+            st.error("❌ Please enter a target to scan!")
+            return
+        
+        with st.spinner("🔍 Scanning GitHub repositories..."):
+            try:
+                catalog_data = scan_github_repositories(
+                    scan_type.lower(),
+                    target,
+                    github_token if github_token else None,
+                    verbose
+                )
+                st.session_state.catalog_data = catalog_data
+                st.session_state.scan_complete = True
+                st.success(f"✅ Scan complete! Found {len(catalog_data['repositories'])} repositories.")
+                
+                # Export files
+                export_results(catalog_data, export_format, "github")
+                
+            except Exception as e:
+                st.error(f"❌ Error during scanning: {e}")
+                if verbose:
+                    import traceback
+                    st.code(traceback.format_exc())
+
+
+def show_results_page():
+    """Display the results page."""
+    
+    st.markdown("## 📊 Analysis Results")
+    
+    if not st.session_state.catalog_data:
+        st.info("ℹ️ No scan results available. Please scan repositories first.")
+        return
+    
+    catalog = st.session_state.catalog_data
+    repos = catalog.get('repositories', [])
+    
+    if not repos:
+        st.warning("⚠️ No repositories found in the scan results.")
+        return
+    
+    # Summary stats
+    show_summary_stats(catalog)
+    
+    st.markdown("---")
+    
+    # Visualization tabs
+    tab1, tab2, tab3, tab4 = st.tabs(["📋 Repository List", "📊 Languages", "🛠️ Tech Stack", "📈 Metrics"])
+    
+    with tab1:
+        show_repository_table(repos)
+    
+    with tab2:
+        show_language_charts(repos)
+    
+    with tab3:
+        show_tech_stack_charts(repos)
+    
+    with tab4:
+        show_metrics_charts(repos)
+
+
+def scan_local_repositories(path: str, max_depth: int):
+    """Scan local repositories."""
+    progress_bar = st.progress(0)
+    status_text = st.empty()
+    
+    # Find repositories
+    status_text.text("Finding repositories...")
+    finder = RepoFinder(path, max_depth)
+    repos = finder.find_repositories()
+    
+    if not repos:
+        raise ValueError("No Git repositories found in the specified path")
+    
+    # Scan each repository
+    catalog_data = {
+        'catalog_metadata': {
+            'generated_at': datetime.now().isoformat(),
+            'scanned_path': str(Path(path).resolve()),
+            'total_repos': len(repos),
+            'source': 'local'
+        },
+        'repositories': []
+    }
+    
+    for i, repo_info in enumerate(repos):
+        progress = (i + 1) / len(repos)
+        progress_bar.progress(progress)
+        status_text.text(f"Scanning: {repo_info['name']} ({i+1}/{len(repos)})")
+        
+        repo_path = repo_info['path']
+        
+        # Analyze repository
+        lang_detector = LanguageDetector(repo_path)
+        languages = lang_detector.get_language_percentages()
+        primary_language = lang_detector.get_primary_language()
+        
+        dep_parser = DependencyParser(repo_path)
+        dependencies = dep_parser.parse_dependencies()
+        
+        tech_analyzer = TechStackAnalyzer(repo_path, dependencies)
+        tech_stack = tech_analyzer.analyze_tech_stack()
+        
+        metrics_calc = MetricsCalculator(repo_path)
+        metrics = metrics_calc.calculate_metrics()
+        
+        repo_data = {
+            'name': repo_info['name'],
+            'path': repo_path,
+            'description': '',
+            'languages': languages,
+            'primary_language': primary_language,
+            'dependencies': dependencies,
+            'tech_stack': tech_stack,
+            'metrics': metrics,
+            'git_info': {
+                'has_git': repo_info.get('has_git', False),
+                'current_branch': repo_info.get('current_branch', ''),
+                'last_commit_date': repo_info.get('last_commit_date', ''),
+            }
+        }
+        
+        catalog_data['repositories'].append(repo_data)
+    
+    progress_bar.empty()
+    status_text.empty()
+    
+    return catalog_data
+
+
+def scan_github_repositories(scan_type: str, target: str, token: str, verbose: bool):
+    """Scan GitHub repositories."""
+    progress_bar = st.progress(0)
+    status_text = st.empty()
+    
+    # Create GitHub client
+    status_text.text("Connecting to GitHub...")
+    github_client = GitHubClient(token)
+    
+    # Get repositories
+    status_text.text("Fetching repositories...")
+    if scan_type == "organization":
+        repos = github_client.get_organization_repos(target)
+    elif scan_type == "user":
+        repos = github_client.get_user_repos(target)
+    else:  # single repository
+        single_repo = github_client.get_repo_by_name(target)
+        repos = [single_repo] if single_repo else []
+    
+    if not repos:
+        raise ValueError(f"No repositories found for {scan_type}: {target}")
+    
+    # Scan repositories
+    scanner = RemoteRepoScanner(github_client)
+    catalog_data = {
+        'catalog_metadata': {
+            'generated_at': datetime.now().isoformat(),
+            'source': 'github_api',
+            'total_repos': len(repos),
+            scan_type: target
+        },
+        'repositories': []
+    }
+    
+    for i, repo in enumerate(repos):
+        progress = (i + 1) / len(repos)
+        progress_bar.progress(progress)
+        status_text.text(f"Scanning: {repo.full_name} ({i+1}/{len(repos)})")
+        
+        try:
+            repo_data = scanner.scan_repository(repo)
+            catalog_data['repositories'].append(repo_data)
+        except Exception as e:
+            if verbose:
+                st.warning(f"⚠️ Error scanning {repo.full_name}: {e}")
+    
+    progress_bar.empty()
+    status_text.empty()
+    
+    return catalog_data
+
+
+def export_results(catalog_data, formats, source_type):
+    """Export results in selected formats."""
+    st.markdown("### 💾 Export Results")
+    
+    export_dir = Path(tempfile.gettempdir()) / "reposcope_exports"
+    export_dir.mkdir(exist_ok=True)
+    
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    
+    for fmt in formats:
+        fmt_lower = fmt.lower()
+        
+        if fmt_lower == "json":
+            output_path = export_dir / f"catalog_{source_type}_{timestamp}.json"
+            exporter = JSONExporter(catalog_data)
+            exporter.export(str(output_path))
+            
+            with open(output_path, "rb") as f:
+                st.download_button(
+                    label=f"📥 Download JSON",
+                    data=f,
+                    file_name=f"catalog_{source_type}_{timestamp}.json",
+                    mime="application/json",
+                    key=f"download_json_{timestamp}"
+                )
+        
+        elif fmt_lower == "csv":
+            output_path = export_dir / f"catalog_{source_type}_{timestamp}.csv"
+            exporter = CSVExporter(catalog_data)
+            exporter.export(str(output_path), format='csv')
+            
+            with open(output_path, "rb") as f:
+                st.download_button(
+                    label=f"📥 Download CSV",
+                    data=f,
+                    file_name=f"catalog_{source_type}_{timestamp}.csv",
+                    mime="text/csv",
+                    key=f"download_csv_{timestamp}"
+                )
+        
+        elif fmt_lower == "excel":
+            output_path = export_dir / f"catalog_{source_type}_{timestamp}.xlsx"
+            exporter = CSVExporter(catalog_data)
+            exporter.export(str(output_path), format='excel')
+            
+            with open(output_path, "rb") as f:
+                st.download_button(
+                    label=f"📥 Download Excel",
+                    data=f,
+                    file_name=f"catalog_{source_type}_{timestamp}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    key=f"download_excel_{timestamp}"
+                )
+        
+        elif fmt_lower == "html":
+            output_path = export_dir / f"catalog_{source_type}_{timestamp}.html"
+            exporter = HTMLExporter(catalog_data)
+            exporter.export(str(output_path))
+            
+            with open(output_path, "rb") as f:
+                st.download_button(
+                    label=f"📥 Download HTML Dashboard",
+                    data=f,
+                    file_name=f"catalog_{source_type}_{timestamp}.html",
+                    mime="text/html",
+                    key=f"download_html_{timestamp}"
+                )
+
+
+def show_quick_stats(catalog_data):
+    """Show quick statistics."""
+    repos = catalog_data.get('repositories', [])
+    
+    col1, col2, col3, col4 = st.columns(4)
+    
+    with col1:
+        st.metric("Total Repositories", len(repos))
+    
+    with col2:
+        all_languages = set()
+        for repo in repos:
+            all_languages.update(repo.get('languages', {}).keys())
+        st.metric("Languages", len(all_languages))
+    
+    with col3:
+        total_lines = sum(repo.get('metrics', {}).get('total_lines', 0) for repo in repos)
+        st.metric("Lines of Code", f"{total_lines:,}")
+    
+    with col4:
+        all_tech = set()
+        for repo in repos:
+            all_tech.update(repo.get('tech_stack', []))
+        st.metric("Technologies", len(all_tech))
+
+
+def show_summary_stats(catalog_data):
+    """Show detailed summary statistics."""
+    repos = catalog_data.get('repositories', [])
+    metadata = catalog_data.get('catalog_metadata', {})
+    
+    st.markdown("### 📈 Summary Statistics")
+    
+    col1, col2, col3, col4, col5 = st.columns(5)
+    
+    with col1:
+        st.markdown('<div class="stat-card"><div class="stat-value">' + str(len(repos)) + '</div><div class="stat-label">Repositories</div></div>', unsafe_allow_html=True)
+    
+    with col2:
+        all_languages = set()
+        for repo in repos:
+            all_languages.update(repo.get('languages', {}).keys())
+        st.markdown('<div class="stat-card"><div class="stat-value">' + str(len(all_languages)) + '</div><div class="stat-label">Languages</div></div>', unsafe_allow_html=True)
+    
+    with col3:
+        total_lines = sum(repo.get('metrics', {}).get('total_lines', 0) for repo in repos)
+        st.markdown('<div class="stat-card"><div class="stat-value">' + f"{total_lines:,}" + '</div><div class="stat-label">Lines of Code</div></div>', unsafe_allow_html=True)
+    
+    with col4:
+        all_tech = set()
+        for repo in repos:
+            all_tech.update(repo.get('tech_stack', []))
+        st.markdown('<div class="stat-card"><div class="stat-value">' + str(len(all_tech)) + '</div><div class="stat-label">Technologies</div></div>', unsafe_allow_html=True)
+    
+    with col5:
+        total_size = sum(repo.get('metrics', {}).get('total_size_mb', 0) for repo in repos)
+        st.markdown('<div class="stat-card"><div class="stat-value">' + f"{total_size:.1f} MB" + '</div><div class="stat-label">Total Size</div></div>', unsafe_allow_html=True)
+
+
+def show_repository_table(repos):
+    """Show repository table."""
+    st.markdown("### 📋 Repository List")
+    
+    # Prepare data
+    table_data = []
+    for repo in repos:
+        metrics = repo.get('metrics', {})
+        table_data.append({
+            'Name': repo.get('name', repo.get('full_name', 'Unknown')),
+            'Primary Language': repo.get('primary_language', 'Unknown'),
+            'Lines': metrics.get('total_lines', metrics.get('estimated_lines', 0)),
+            'Files': metrics.get('total_files', 0),
+            'Size (MB)': metrics.get('total_size_mb', metrics.get('size_mb', 0)),
+            'Tech Stack': ', '.join(repo.get('tech_stack', [])[:3])
+        })
+    
+    df = pd.DataFrame(table_data)
+    
+    # Search box
+    search = st.text_input("🔍 Search repositories:", placeholder="Type to filter...")
+    if search:
+        mask = df.astype(str).apply(lambda x: x.str.contains(search, case=False)).any(axis=1)
+        df = df[mask]
+    
+    st.dataframe(df, use_container_width=True, height=400)
+
+
+def show_language_charts(repos):
+    """Show language distribution charts."""
+    st.markdown("### 📊 Language Distribution")
+    
+    # Aggregate languages
+    all_languages = {}
+    for repo in repos:
+        for lang, percentage in repo.get('languages', {}).items():
+            lines = repo.get('metrics', {}).get('total_lines', 0) * (percentage / 100)
+            all_languages[lang] = all_languages.get(lang, 0) + lines
+    
+    if all_languages:
+        # Sort and get top languages
+        sorted_langs = sorted(all_languages.items(), key=lambda x: x[1], reverse=True)[:10]
+        
+        col1, col2 = st.columns(2)
+        
+        with col1:
+            # Pie chart
+            fig = px.pie(
+                values=[v for k, v in sorted_langs],
+                names=[k for k, v in sorted_langs],
+                title="Top 10 Languages by Lines of Code",
+                color_discrete_sequence=px.colors.sequential.Blues_r
+            )
+            st.plotly_chart(fig, use_container_width=True)
+        
+        with col2:
+            # Bar chart
+            fig = px.bar(
+                x=[k for k, v in sorted_langs],
+                y=[v for k, v in sorted_langs],
+                title="Lines of Code by Language",
+                labels={'x': 'Language', 'y': 'Lines of Code'},
+                color=[v for k, v in sorted_langs],
+                color_continuous_scale='Blues'
+            )
+            st.plotly_chart(fig, use_container_width=True)
+    else:
+        st.info("No language data available.")
+
+
+def show_tech_stack_charts(repos):
+    """Show tech stack charts."""
+    st.markdown("### 🛠️ Technology Stack")
+    
+    # Aggregate tech stacks
+    tech_counts = {}
+    for repo in repos:
+        for tech in repo.get('tech_stack', []):
+            tech_counts[tech] = tech_counts.get(tech, 0) + 1
+    
+    if tech_counts:
+        sorted_tech = sorted(tech_counts.items(), key=lambda x: x[1], reverse=True)[:15]
+        
+        # Horizontal bar chart
+        fig = px.bar(
+            y=[k for k, v in sorted_tech],
+            x=[v for k, v in sorted_tech],
+            orientation='h',
+            title="Top 15 Technologies by Repository Count",
+            labels={'x': 'Number of Repositories', 'y': 'Technology'},
+            color=[v for k, v in sorted_tech],
+            color_continuous_scale='Viridis'
+        )
+        fig.update_layout(height=600)
+        st.plotly_chart(fig, use_container_width=True)
+    else:
+        st.info("No technology stack data available.")
+
+
+def show_metrics_charts(repos):
+    """Show metrics charts."""
+    st.markdown("### 📈 Code Metrics")
+    
+    col1, col2 = st.columns(2)
+    
+    with col1:
+        # Repository sizes
+        repo_names = [repo.get('name', repo.get('full_name', 'Unknown'))[:20] for repo in repos[:15]]
+        repo_lines = [repo.get('metrics', {}).get('total_lines', repo.get('metrics', {}).get('estimated_lines', 0)) for repo in repos[:15]]
+        
+        fig = px.bar(
+            x=repo_names,
+            y=repo_lines,
+            title="Top 15 Repositories by Lines of Code",
+            labels={'x': 'Repository', 'y': 'Lines of Code'},
+            color=repo_lines,
+            color_continuous_scale='Blues'
+        )
+        fig.update_xaxes(tickangle=45)
+        st.plotly_chart(fig, use_container_width=True)
+    
+    with col2:
+        # File counts
+        repo_files = [repo.get('metrics', {}).get('total_files', 0) for repo in repos[:15]]
+        
+        fig = px.bar(
+            x=repo_names,
+            y=repo_files,
+            title="Top 15 Repositories by File Count",
+            labels={'x': 'Repository', 'y': 'Number of Files'},
+            color=repo_files,
+            color_continuous_scale='Greens'
+        )
+        fig.update_xaxes(tickangle=45)
+        st.plotly_chart(fig, use_container_width=True)
+
+
+if __name__ == "__main__":
+    main()

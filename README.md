@@ -2,6 +2,27 @@
 
 A software catalog generator that analyzes Git repositories (local and remote) to provide visibility into your software portfolio.
 
+## 🌟 **NEW: Web UI Available!**
+
+**No command line needed!** RepoScope now has a user-friendly web interface:
+
+```powershell
+# Just double-click launch.bat (Windows) or launch.ps1 (PowerShell)
+# Or run:
+streamlit run app.py
+```
+
+The web UI provides:
+- 🖱️ **Point-and-click interface** - No coding required!
+- 📊 **Interactive charts** - Beautiful visualizations
+- 🔍 **Search & filter** - Find repos instantly
+- 💾 **One-click exports** - Download results easily
+- 👥 **Shareable** - Anyone can use it!
+
+See [WEB_UI_GUIDE.md](WEB_UI_GUIDE.md) for details.
+
+---
+
 ## Features
 
 ### Phase 1: Local Repository Scanning
@@ -12,13 +33,20 @@ A software catalog generator that analyzes Git repositories (local and remote) t
 - 📈 **Code Metrics** - Line counts, file counts, and repository statistics
 - 📄 **Multiple Export Formats** - JSON, CSV/Excel, and interactive HTML dashboard
 
-### Phase 2: GitHub API Integration ⭐ NEW!
+### Phase 2: GitHub API Integration
 - 🐙 **Remote Scanning** - Scan GitHub repositories without cloning
 - 🏢 **Organization Scanning** - Analyze entire GitHub organizations  
 - 👤 **User Repository Scanning** - Scan all repos for a user
 - 🔐 **Authenticated Access** - Support for private repositories via tokens
 - ⚡ **Rate Limiting** - Smart handling of GitHub API rate limits
 - 🌐 **GitHub Metadata** - Stars, forks, watchers, issues, and more
+
+### Phase 3: Web UI ⭐ NEW!
+- 🌐 **Browser-based interface** - Works on any device
+- 🎨 **Interactive visualizations** - Charts powered by Plotly
+- 📊 **Real-time analysis** - See results as they're generated
+- 💾 **Download exports** - One-click file downloads
+- 👥 **No technical skills needed** - Perfect for everyone!
 
 ## Installation
 
@@ -30,7 +58,24 @@ pip install -e .
 
 ## Usage
 
-### Local Repository Scanning (Phase 1)
+### 🌐 Web UI (Recommended for Everyone!)
+
+**Easiest way - just double-click:**
+```
+launch.bat    (Windows Command Prompt)
+launch.ps1    (PowerShell)
+```
+
+**Or run manually:**
+```powershell
+streamlit run app.py
+```
+
+Then use the browser interface - no commands needed!
+
+### 💻 Command Line Interface
+
+#### Local Repository Scanning (Phase 1)
 
 ```bash
 # Scan a directory containing multiple repos
@@ -43,7 +88,7 @@ reposcope scan /path/to/repos --format html --output dashboard.html
 reposcope scan /path/to/repos --format json,csv,html
 ```
 
-### GitHub Remote Scanning (Phase 2) ⭐ NEW!
+#### GitHub Remote Scanning (Phase 2)
 
 ```bash
 # Scan a GitHub organization

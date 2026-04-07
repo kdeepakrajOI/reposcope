@@ -19,5 +19,9 @@ pygments>=2.15.0
 PyGithub>=2.1.0
 requests>=2.31.0
 
+# Web UI (Phase 3)
+streamlit>=1.28.0
+plotly>=5.17.0
+
 # Optional: Code complexity analysis
 # radon>=5.1.0
