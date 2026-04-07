@@ -36,86 +36,256 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# Custom CSS - OneIdentity Branding
+# Custom CSS - Apple-Inspired Minimalist Design
 st.markdown("""
     <style>
-    /* OneIdentity Color Palette */
+    /* Import SF Pro-like font */
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+    
+    /* Global Styles */
+    * {
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+    
+    /* One Identity Color Palette */
     :root {
         --oi-dark-blue: #1b3a5c;
         --oi-medium-blue: #29629a;
         --oi-sky-blue: #3498db;
         --oi-light-blue: #5dade2;
         --oi-pale-blue: #aed6f1;
+        --oi-success: #27ae60;
+        --oi-warning: #f39c12;
+        --oi-danger: #e74c3c;
+        --oi-gray-light: #f8f9fa;
+        --oi-gray: #e9ecef;
     }
     
-    /* Main branding */
-    .main-header {
-        font-size: 2.5rem;
-        font-weight: bold;
-        color: var(--oi-dark-blue);
-        margin-bottom: 0.5rem;
-        margin-top: 1rem;
-    }
-    .sub-header {
-        font-size: 1.1rem;
-        color: #666;
-        margin-bottom: 1.5rem;
-    }
-    .brand-badge {
-        display: inline-block;
-        background: var(--oi-medium-blue);
-        color: white;
-        padding: 0.3rem 0.8rem;
-        border-radius: 5px;
-        font-size: 0.9rem;
-        font-weight: 600;
-        margin-left: 1rem;
+    /* Hide Streamlit branding */
+    #MainMenu {visibility: hidden;}
+    footer {visibility: hidden;}
+    header {visibility: hidden;}
+    
+    /* Main container */
+    .main .block-container {
+        padding-top: 2rem;
+        padding-bottom: 2rem;
+        max-width: 1400px;
     }
     
-    /* Stat cards */
+    /* Sidebar - Apple style */
+    [data-testid="stSidebar"] {
+        background: #2c3e50;
+    }
+    [data-testid="stSidebar"] .stRadio label {
+        color: #ffffff !important;
+        font-weight: 400;
+        font-size: 15px;
+        padding: 0.7rem 1.2rem;
+        border-radius: 6px;
+        transition: all 0.2s ease;
+        letter-spacing: -0.01em;
+    }
+    [data-testid="stSidebar"] .stRadio label:hover {
+        background: rgba(255, 255, 255, 0.08);
+    }
+    [data-testid="stSidebar"] [data-baseweb="radio"] > div:first-child {
+        background: white;
+    }
+    [data-testid="stSidebar"] h1 {
+        color: #ffffff !important;
+        font-size: 17px !important;
+        font-weight: 600 !important;
+        padding: 1.5rem 1.2rem 1rem 1.2rem;
+        letter-spacing: -0.02em;
+        text-transform: uppercase;
+        opacity: 0.6;
+    }
+    
+    /* Cards and containers */
+    .feature-card {
+        background: white;
+        border-radius: 12px;
+        padding: 1.5rem;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+        border: 1px solid var(--oi-gray);
+        transition: all 0.3s ease;
+    }
+    .feature-card:hover {
+        box-shadow: 0 8px 24px rgba(27, 58, 92, 0.15);
+        transform: translateY(-4px);
+    }
+    
+    /* Metric cards */
+    [data-testid="stMetricValue"] {
+        font-size: 2rem !important;
+        font-weight: 700 !important;
+        color: var(--oi-dark-blue) !important;
+    }
+    [data-testid="stMetricLabel"] {
+        color: #666 !important;
+        font-weight: 600 !important;
+        font-size: 0.9rem !important;
+    }
+    
+    /* Custom stat cards */
     .stat-card {
         background: linear-gradient(135deg, var(--oi-dark-blue) 0%, var(--oi-medium-blue) 100%);
         color: white;
-        padding: 1.5rem;
-        border-radius: 10px;
+        padding: 2rem;
+        border-radius: 12px;
         text-align: center;
-        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        box-shadow: 0 4px 16px rgba(27, 58, 92, 0.2);
+        transition: all 0.3s ease;
+    }
+    .stat-card:hover {
+        transform: translateY(-4px);
+        box-shadow: 0 8px 24px rgba(27, 58, 92, 0.3);
     }
     .stat-value {
         font-size: 2.5rem;
-        font-weight: bold;
+        font-weight: 700;
         margin-bottom: 0.5rem;
     }
     .stat-label {
         font-size: 1rem;
-        opacity: 0.9;
+        opacity: 0.95;
+        font-weight: 500;
     }
     
-    /* Custom buttons */
+    /* Buttons */
+    .stButton>button {
+        border-radius: 8px;
+        font-weight: 600;
+        padding: 0.6rem 1.5rem;
+        transition: all 0.3s ease;
+        border: none;
+    }
     .stButton>button[kind="primary"] {
         background: var(--oi-medium-blue);
-        border: none;
+        color: white;
     }
     .stButton>button[kind="primary"]:hover {
         background: var(--oi-dark-blue);
+        box-shadow: 0 4px 12px rgba(27, 58, 92, 0.3);
+        transform: translateY(-2px);
     }
-    
-    /* Repository details */
-    .repo-detail {
+    .stButton>button[kind="secondary"] {
+        background: white;
+        color: var(--oi-medium-blue);
+        border: 2px solid var(--oi-medium-blue);
+    }
+    .stButton>button[kind="secondary"]:hover {
         background: var(--oi-pale-blue);
-        padding: 1rem;
-        border-left: 4px solid var(--oi-medium-blue);
-        margin: 0.5rem 0;
     }
     
-    /* Dependency version badge */
-    .version-badge {
-        background: var(--oi-sky-blue);
+    /* Input fields */
+    .stTextInput>div>div>input, .stNumberInput>div>div>input {
+        border-radius: 8px;
+        border: 2px solid var(--oi-gray);
+        padding: 0.6rem;
+        transition: all 0.3s ease;
+    }
+    .stTextInput>div>div>input:focus, .stNumberInput>div>div>input:focus {
+        border-color: var(--oi-medium-blue);
+        box-shadow: 0 0 0 3px rgba(41, 98, 154, 0.1);
+    }
+    
+    /* Checkboxes */
+    .stCheckbox {
+        background: var(--oi-gray-light);
+        padding: 0.8rem;
+        border-radius: 8px;
+    }
+    
+    /* Expanders */
+    .streamlit-expanderHeader {
+        background: var(--oi-pale-blue) !important;
+        border-radius: 8px !important;
+        font-weight: 600 !important;
+        color: var(--oi-dark-blue) !important;
+    }
+    
+    /* Tables */
+    [data-testid="stDataFrame"] {
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    
+    /* Tabs */
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 8px;
+    }
+    .stTabs [data-baseweb="tab"] {
+        border-radius: 8px 8px 0 0;
+        padding: 0.8rem 1.5rem;
+        font-weight: 600;
+        background: var(--oi-gray-light);
+    }
+    .stTabs [aria-selected="true"] {
+        background: var(--oi-medium-blue);
         color: white;
-        padding: 0.2rem 0.5rem;
-        border-radius: 3px;
-        font-size: 0.8rem;
-        font-family: monospace;
+    }
+    
+    /* Alerts */
+    .stAlert {
+        border-radius: 8px;
+        border-left: 4px solid;
+    }
+    
+    /* Progress bars */
+    .stProgress > div > div {
+        background: linear-gradient(90deg, var(--oi-sky-blue), var(--oi-light-blue));
+        border-radius: 10px;
+    }
+    
+    /* Download buttons */
+    .stDownloadButton>button {
+        background: var(--oi-success);
+        color: white;
+        border-radius: 8px;
+    }
+    .stDownloadButton>button:hover {
+        background: #229954;
+    }
+    
+    /* File uploader */
+    [data-testid="stFileUploader"] {
+        border-radius: 8px;
+        border: 2px dashed var(--oi-medium-blue);
+        background: var(--oi-gray-light);
+        padding: 1rem;
+    }
+    
+    /* Multiselect */
+    .stMultiSelect [data-baseweb="tag"] {
+        background: var(--oi-medium-blue);
+        border-radius: 6px;
+    }
+    
+    /* Section dividers */
+    hr {
+        margin: 2rem 0;
+        border: none;
+        height: 2px;
+        background: linear-gradient(90deg, transparent, var(--oi-pale-blue), transparent);
+    }
+    
+    /* Animations */
+    @keyframes slideIn {
+        from {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    
+    .main > div {
+        animation: slideIn 0.5s ease-out;
     }
     </style>
 """, unsafe_allow_html=True)
@@ -124,18 +294,17 @@ st.markdown("""
 def main():
     """Main application entry point."""
     
-    # Header with OneIdentity Branding and Logo
-    col_logo, col_title = st.columns([1, 4])
+    # Header with One Identity Branding
+    col_logo, col_title = st.columns([1, 5])
     
     with col_logo:
-        # Display OneIdentity logo
         logo_path = Path(__file__).parent / "assets" / "oneidentity-logo.png"
         if logo_path.exists():
-            st.image(str(logo_path), width=150)
+            st.image(str(logo_path), width=180)
     
     with col_title:
-        st.markdown('<div class="main-header">🔍 RepoScope <span class="brand-badge">One Identity</span></div>', unsafe_allow_html=True)
-        st.markdown('<div class="sub-header">Software Catalog & Compliance Platform</div>', unsafe_allow_html=True)
+        st.markdown('<div style="font-size: 2.8rem; font-weight: 700; color: #1b3a5c; margin-top: 15px;">🔍 RepoScope</div>', unsafe_allow_html=True)
+        st.markdown('<div style="font-size: 1.1rem; color: #666; margin-top: -10px;">Software Catalog & Compliance Platform</div>', unsafe_allow_html=True)
     
     # Sidebar navigation
     st.sidebar.title("Navigation")
@@ -202,64 +371,91 @@ def main():
 def show_home_page():
     """Display the home page."""
     
-    col1, col2 = st.columns(2)
+    # Hero section - Apple minimalist style
+    st.markdown("""
+        <div style="text-align: center; padding: 4rem 2rem 3rem 2rem; margin-bottom: 4rem;">
+            <h1 style="color: #1d1d1f; font-size: 3.5rem; margin-bottom: 1rem; 
+                       font-weight: 600; letter-spacing: -0.03em; line-height: 1.1;">
+                Software Catalog.<br/>Reimagined.
+            </h1>
+            <p style="color: #86868b; font-size: 1.4rem; margin-bottom: 0; font-weight: 400; letter-spacing: -0.01em;">
+                Comprehensive analysis and compliance tracking for your organization.
+            </p>
+        </div>
+    """, unsafe_allow_html=True)
+    
+    # Scan options - Clean, minimal
+    col1, col2 = st.columns(2, gap="large")
     
     with col1:
-        st.markdown("### 💻 Local Repository Scanning")
         st.markdown("""
-        **Analyze repositories on your computer:**
-        - Deep code analysis
-        - Exact line counts
-        - All file types
-        - Works offline
-        - No authentication needed
-        
-        **Best for:** Detailed analysis of cloned repositories
-        """)
-        if st.button("Start Local Scan", key="home_local", type="primary"):
+            <div style="background: white; padding: 2.5rem; border-radius: 18px; 
+                        border: 1px solid #d2d2d7; transition: all 0.3s ease;">
+                <h3 style="color: #1d1d1f; font-size: 1.7rem; margin-bottom: 1rem; 
+                           font-weight: 600; letter-spacing: -0.02em;">Local Repositories</h3>
+                <p style="color: #86868b; font-size: 1.1rem; line-height: 1.5; margin-bottom: 1.5rem; font-weight: 400;">
+                    Deep analysis of code on your machine. Complete offline access with precise metrics.
+                </p>
+                <div style="color: #6e6e73; font-size: 0.95rem; line-height: 1.8;">
+                    <div>Deep code analysis</div>
+                    <div>Exact line counts</div>
+                    <div>All file types</div>
+                    <div>Works offline</div>
+                </div>
+            </div>
+        """, unsafe_allow_html=True)
+        if st.button("Scan Local", key="home_local", type="primary", use_container_width=True):
             st.session_state.navigate_to = "💻 Local Repositories"
             st.rerun()
     
     with col2:
-        st.markdown("### 🐙 GitHub Repository Scanning")
         st.markdown("""
-        **Analyze GitHub repositories remotely:**
-        - No cloning required
-        - Very fast scanning
-        - GitHub metadata (stars, forks)
-        - Organization support
-        - Public & private repos
-        
-        **Best for:** Quick overview of many repositories
-        """)
-        if st.button("Start GitHub Scan", key="home_github", type="primary"):
+            <div style="background: white; padding: 2.5rem; border-radius: 18px; 
+                        border: 1px solid #d2d2d7; transition: all 0.3s ease;">
+                <h3 style="color: #1d1d1f; font-size: 1.7rem; margin-bottom: 1rem; 
+                           font-weight: 600; letter-spacing: -0.02em;">GitHub Connect</h3>
+                <p style="color: #86868b; font-size: 1.1rem; line-height: 1.5; margin-bottom: 1.5rem; font-weight: 400;">
+                    Fast remote analysis without cloning. Analyze organizations instantly.
+                </p>
+                <div style="color: #6e6e73; font-size: 0.95rem; line-height: 1.8;">
+                    <div>No cloning needed</div>
+                    <div>Lightning fast</div>
+                    <div>Organization support</div>
+                    <div>Public & private repos</div>
+                </div>
+            </div>
+        """, unsafe_allow_html=True)
+        if st.button("Connect GitHub", key="home_github", type="primary", use_container_width=True):
             st.session_state.navigate_to = "🐙 GitHub Repositories"
             st.rerun()
     
-    st.markdown("---")
-    
-    # Features overview
-    st.markdown("### ✨ Key Features")
-    
-    col1, col2, col3, col4 = st.columns(4)
-    
-    with col1:
-        st.markdown("#### 🔍 Language Detection")
-        st.write("Automatically detect 25+ programming languages")
-    
-    with col2:
-        st.markdown("#### 📦 Dependencies")
-        st.write("Parse 9 package managers (npm, pip, maven, etc.)")
-    
-    with col3:
-        st.markdown("#### 🛠️ Tech Stack")
-        st.write("Identify 80+ frameworks and tools")
-    
-    with col4:
-        st.markdown("#### 📊 Metrics")
-        st.write("Code size, file counts, and statistics")
-    
-    st.markdown("---")
+    # Features - Minimal text list
+    st.markdown("""
+        <div style="text-align: center; margin: 5rem 0 3rem 0; padding: 3rem 0; 
+                    border-top: 1px solid #d2d2d7; border-bottom: 1px solid #d2d2d7;">
+            <div style="max-width: 900px; margin: 0 auto;">
+                <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 3rem; 
+                            color: #1d1d1f; font-size: 1rem; font-weight: 500;">
+                    <div>
+                        <div style="font-weight: 600; margin-bottom: 0.5rem;">Languages</div>
+                        <div style="color: #86868b; font-weight: 400;">25+</div>
+                    </div>
+                    <div>
+                        <div style="font-weight: 600; margin-bottom: 0.5rem;">Package Managers</div>
+                        <div style="color: #86868b; font-weight: 400;">9</div>
+                    </div>
+                    <div>
+                        <div style="font-weight: 600; margin-bottom: 0.5rem;">Security</div>
+                        <div style="color: #86868b; font-weight: 400;">CVE & Licenses</div>
+                    </div>
+                    <div>
+                        <div style="font-weight: 600; margin-bottom: 0.5rem;">Analytics</div>
+                        <div style="color: #86868b; font-weight: 400;">Real-time</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    """, unsafe_allow_html=True)
     
     # Quick stats if data exists
     if st.session_state.catalog_data:
