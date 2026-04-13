@@ -1,0 +1,24 @@
+{
+  "cluster": "reposcope-cluster",
+  "serviceName": "reposcope-service",
+  "taskDefinition": "reposcope",
+  "loadBalancers": [
+    {
+      "targetGroupArn": "arn:aws:elasticloadbalancing:us-east-2:985751451985:targetgroup/reposcope-tg/e03d64db2c6e1cd5",
+      "containerName": "frontend",
+      "containerPort": 3000
+    }
+  ],
+  "desiredCount": 1,
+  "launchType": "FARGATE",
+  "platformVersion": "LATEST",
+  "networkConfiguration": {
+    "awsvpcConfiguration": {
+      "subnets": ["subnet-0306a9cc75ef67f57","subnet-0ecbf9739c84fe22b","subnet-0102994227c19d889"],
+      "securityGroups": ["sg-06a2248016c1db71f"],
+      "assignPublicIp": "ENABLED"
+    }
+  },
+  "healthCheckGracePeriodSeconds": 90,
+  "schedulingStrategy": "REPLICA"
+}

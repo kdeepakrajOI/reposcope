@@ -1,18 +1,22 @@
 # AWS Fargate Deployment Script for RepoScope
-# Deploys to ECS Fargate with Application Auto Scaling (scale-to-zero)
+# Two-container architecture: Next.js frontend + FastAPI backend
+# Both containers run in the same Fargate task (share localhost)
 
 param(
     [Parameter(Mandatory=$true)]
     [string]$AWSAccountId,
     
-    [Parameter(Mandatory=$true)]
-    [string]$AWSRegion,
+    [Parameter(Mandatory=$false)]
+    [string]$AWSRegion = "us-east-1",
     
     [Parameter(Mandatory=$false)]
     [string]$ClusterName = "reposcope-cluster",
     
     [Parameter(Mandatory=$false)]
     [string]$ServiceName = "reposcope-service",
+    
+    [Parameter(Mandatory=$false)]
+    [string]$GitHubToken = "",
     
     [Parameter(Mandatory=$false)]
     [string]$VpcId,
@@ -25,195 +29,202 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$RepoRoot = Split-Path -Parent $PSScriptRoot
 
-Write-Host "🚀 RepoScope AWS Fargate Deployment (Scale-to-Zero)" -ForegroundColor Cyan
-Write-Host "Account: $AWSAccountId" -ForegroundColor Gray
-Write-Host "Region: $AWSRegion" -ForegroundColor Gray
+Write-Host "======================================================" -ForegroundColor Cyan
+Write-Host " RepoScope AWS Fargate Deployment" -ForegroundColor Cyan
+Write-Host " Next.js Frontend + FastAPI Backend" -ForegroundColor Cyan
+Write-Host "======================================================" -ForegroundColor Cyan
+Write-Host "Account : $AWSAccountId" -ForegroundColor Gray
+Write-Host "Region  : $AWSRegion" -ForegroundColor Gray
+Write-Host "Cluster : $ClusterName" -ForegroundColor Gray
 Write-Host ""
 
-# Step 1: Create ECR repository if it doesn't exist
-Write-Host "📦 Step 1: Creating ECR repository..." -ForegroundColor Yellow
-try {
-    aws ecr describe-repositories --repository-names reposcope --region $AWSRegion 2>$null
-    Write-Host "✅ ECR repository already exists" -ForegroundColor Green
-} catch {
-    Write-Host "Creating ECR repository..." -ForegroundColor Gray
-    aws ecr create-repository --repository-name reposcope --region $AWSRegion
-    Write-Host "✅ ECR repository created" -ForegroundColor Green
+# ── Step 1: Create ECR repositories ──────────────────────────────────────────
+Write-Host "[1/9] Creating ECR repositories..." -ForegroundColor Yellow
+
+foreach ($repo in @("reposcope-frontend", "reposcope-backend")) {
+    aws ecr describe-repositories --repository-names $repo --region $AWSRegion 2>$null | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        aws ecr create-repository --repository-name $repo --region $AWSRegion | Out-Null
+        Write-Host "  ECR '$repo' created" -ForegroundColor Green
+    } else {
+        Write-Host "  ECR '$repo' already exists" -ForegroundColor Green
+    }
 }
 
-# Step 2: Build and push Docker image
+# ── Step 2: Build and push Docker images ─────────────────────────────────────
 Write-Host ""
-Write-Host "🐳 Step 2: Building and pushing Docker image..." -ForegroundColor Yellow
-$ECRRepo = "$AWSAccountId.dkr.ecr.$AWSRegion.amazonaws.com/reposcope"
+Write-Host "[2/9] Building and pushing Docker images..." -ForegroundColor Yellow
+
+$ECRBase = "$AWSAccountId.dkr.ecr.$AWSRegion.amazonaws.com"
 
 # Login to ECR
-Write-Host "Logging in to ECR..." -ForegroundColor Gray
-aws ecr get-login-password --region $AWSRegion | docker login --username AWS --password-stdin $ECRRepo
+aws ecr get-login-password --region $AWSRegion | docker login --username AWS --password-stdin $ECRBase
 
-# Build image
-Write-Host "Building Docker image..." -ForegroundColor Gray
-docker build -t reposcope:latest .
+# Build backend (context = repo root, dockerfile = backend/Dockerfile)
+Write-Host "  Building backend image..." -ForegroundColor Gray
+Push-Location $RepoRoot
+docker build -t reposcope-backend:latest -f backend/Dockerfile .
+docker tag reposcope-backend:latest "$ECRBase/reposcope-backend:latest"
+docker push "$ECRBase/reposcope-backend:latest"
+Pop-Location
+Write-Host "  Backend image pushed" -ForegroundColor Green
 
-# Tag and push
-Write-Host "Tagging and pushing image..." -ForegroundColor Gray
-docker tag reposcope:latest "$ECRRepo:latest"
-docker push "$ECRRepo:latest"
-Write-Host "✅ Docker image pushed successfully" -ForegroundColor Green
+# Build frontend (context = frontend/, dockerfile = frontend/Dockerfile)
+Write-Host "  Building frontend image..." -ForegroundColor Gray
+Push-Location "$RepoRoot/frontend"
+docker build -t reposcope-frontend:latest .
+docker tag reposcope-frontend:latest "$ECRBase/reposcope-frontend:latest"
+docker push "$ECRBase/reposcope-frontend:latest"
+Pop-Location
+Write-Host "  Frontend image pushed" -ForegroundColor Green
 
-# Step 3: Create ECS cluster
+# ── Step 3: Create ECS cluster ───────────────────────────────────────────────
 Write-Host ""
-Write-Host "🎯 Step 3: Creating ECS cluster..." -ForegroundColor Yellow
+Write-Host "[3/9] Creating ECS cluster..." -ForegroundColor Yellow
 try {
-    aws ecs describe-clusters --clusters $ClusterName --region $AWSRegion | Out-Null
-    Write-Host "✅ ECS cluster already exists" -ForegroundColor Green
+    $ClusterStatus = (aws ecs describe-clusters --clusters $ClusterName --region $AWSRegion --query "clusters[0].status" --output text 2>$null)
+    if ($ClusterStatus -eq "ACTIVE") {
+        Write-Host "  Cluster already active" -ForegroundColor Green
+    } else {
+        throw "inactive"
+    }
 } catch {
-    aws ecs create-cluster --cluster-name $ClusterName --region $AWSRegion
-    Write-Host "✅ ECS cluster created" -ForegroundColor Green
+    aws ecs create-cluster --cluster-name $ClusterName --region $AWSRegion | Out-Null
+    Write-Host "  Cluster created" -ForegroundColor Green
 }
 
-# Step 4: Create CloudWatch log group
+# ── Step 4: CloudWatch log group ─────────────────────────────────────────────
 Write-Host ""
-Write-Host "📊 Step 4: Creating CloudWatch log group..." -ForegroundColor Yellow
+Write-Host "[4/9] Creating CloudWatch log group..." -ForegroundColor Yellow
 try {
     aws logs create-log-group --log-group-name "/ecs/reposcope" --region $AWSRegion 2>$null
-    Write-Host "✅ Log group created" -ForegroundColor Green
+    Write-Host "  Log group created" -ForegroundColor Green
 } catch {
-    Write-Host "✅ Log group already exists" -ForegroundColor Green
+    Write-Host "  Log group already exists" -ForegroundColor Green
 }
 
-# Step 5: Register task definition
+# ── Step 5: Register task definition ─────────────────────────────────────────
 Write-Host ""
-Write-Host "📋 Step 5: Registering ECS task definition..." -ForegroundColor Yellow
+Write-Host "[5/9] Registering ECS task definition..." -ForegroundColor Yellow
 
-# Replace placeholders in task definition
-$TaskDefContent = Get-Content "aws/fargate-task-definition.json" -Raw
+$TaskDefContent = Get-Content "$PSScriptRoot/fargate-task-definition.json" -Raw
 $TaskDefContent = $TaskDefContent.Replace('${AWS_ACCOUNT_ID}', $AWSAccountId)
 $TaskDefContent = $TaskDefContent.Replace('${AWS_REGION}', $AWSRegion)
-$TaskDefContent | Out-File -FilePath "aws/fargate-task-definition-processed.json" -Encoding UTF8
+$TaskDefContent = $TaskDefContent.Replace('${GITHUB_TOKEN}', $GitHubToken)
+$TaskDefContent | Out-File -FilePath "$PSScriptRoot/fargate-task-definition-processed.json" -Encoding UTF8
 
-aws ecs register-task-definition --cli-input-json file://aws/fargate-task-definition-processed.json --region $AWSRegion
-Write-Host "✅ Task definition registered" -ForegroundColor Green
+aws ecs register-task-definition `
+    --cli-input-json "file://$PSScriptRoot/fargate-task-definition-processed.json" `
+    --region $AWSRegion | Out-Null
+Write-Host "  Task definition registered (1 vCPU, 2 GB)" -ForegroundColor Green
 
-# Step 6: Get VPC, Subnets, and Security Group if not provided
+# ── Step 6: Networking ───────────────────────────────────────────────────────
+Write-Host ""
+Write-Host "[6/9] Configuring networking..." -ForegroundColor Yellow
+
 if (-not $VpcId) {
-    Write-Host ""
-    Write-Host "🔍 Step 6a: Finding default VPC..." -ForegroundColor Yellow
-    $VpcId = (aws ec2 describe-vpcs --filters "Name=isDefault,Values=true" --query "Vpcs[0].VpcId" --output text --region $AWSRegion)
-    Write-Host "Using VPC: $VpcId" -ForegroundColor Gray
+    $VpcId = (aws ec2 describe-vpcs --filters "Name=isDefault,Values=true" `
+        --query "Vpcs[0].VpcId" --output text --region $AWSRegion)
+    if (-not $VpcId -or $VpcId -eq "None") {
+        # No default VPC — use first available
+        $VpcId = (aws ec2 describe-vpcs --query "Vpcs[0].VpcId" --output text --region $AWSRegion)
+    }
+    Write-Host "  VPC: $VpcId" -ForegroundColor Gray
 }
 
 if (-not $SubnetIds) {
-    Write-Host "🔍 Step 6b: Finding subnets..." -ForegroundColor Yellow
-    $Subnets = aws ec2 describe-subnets --filters "Name=vpc-id,Values=$VpcId" --query "Subnets[*].SubnetId" --output text --region $AWSRegion
+    # Prefer public subnets (name contains 'Public' or has MapPublicIpOnLaunch)
+    $Subnets = aws ec2 describe-subnets --filters "Name=vpc-id,Values=$VpcId" `
+        --query "Subnets[?Tags[?Key=='Name' && contains(Value,'Public')]].SubnetId" `
+        --output text --region $AWSRegion
+    if (-not $Subnets -or $Subnets -eq "None") {
+        # Fallback: all subnets
+        $Subnets = aws ec2 describe-subnets --filters "Name=vpc-id,Values=$VpcId" `
+            --query "Subnets[*].SubnetId" --output text --region $AWSRegion
+    }
     $SubnetIds = $Subnets -replace '\s+', ','
-    Write-Host "Using subnets: $SubnetIds" -ForegroundColor Gray
+    Write-Host "  Subnets: $SubnetIds" -ForegroundColor Gray
 }
 
 if (-not $SecurityGroupId) {
-    Write-Host "🔍 Step 6c: Creating security group..." -ForegroundColor Yellow
-    $SecurityGroupId = aws ec2 create-security-group `
-        --group-name "reposcope-sg" `
-        --description "Security group for RepoScope ECS service" `
-        --vpc-id $VpcId `
-        --query "GroupId" `
-        --output text `
-        --region $AWSRegion
-    
-    # Allow inbound traffic on port 8501
-    aws ec2 authorize-security-group-ingress `
-        --group-id $SecurityGroupId `
-        --protocol tcp `
-        --port 8501 `
-        --cidr 0.0.0.0/0 `
-        --region $AWSRegion
-    
-    Write-Host "✅ Security group created: $SecurityGroupId" -ForegroundColor Green
+    $ExistingSG = aws ec2 describe-security-groups `
+        --filters "Name=group-name,Values=reposcope-sg" "Name=vpc-id,Values=$VpcId" `
+        --query "SecurityGroups[0].GroupId" --output text --region $AWSRegion 2>$null
+
+    if ($ExistingSG -and $ExistingSG -ne "None") {
+        $SecurityGroupId = $ExistingSG
+        Write-Host "  Existing SG: $SecurityGroupId" -ForegroundColor Gray
+    } else {
+        $SecurityGroupId = aws ec2 create-security-group `
+            --group-name "reposcope-sg" `
+            --description "RepoScope ECS - HTTP on 80 and 3000" `
+            --vpc-id $VpcId `
+            --query "GroupId" --output text --region $AWSRegion
+
+        aws ec2 authorize-security-group-ingress --group-id $SecurityGroupId `
+            --protocol tcp --port 80 --cidr 0.0.0.0/0 --region $AWSRegion | Out-Null
+        aws ec2 authorize-security-group-ingress --group-id $SecurityGroupId `
+            --protocol tcp --port 3000 --cidr 0.0.0.0/0 --region $AWSRegion | Out-Null
+
+        Write-Host "  SG created: $SecurityGroupId" -ForegroundColor Green
+    }
 }
 
-# Step 7: Create Application Load Balancer (optional but recommended for scale-to-zero)
+# ── Step 7: Application Load Balancer ────────────────────────────────────────
 Write-Host ""
-Write-Host "⚖️  Step 7: Creating Application Load Balancer..." -ForegroundColor Yellow
+Write-Host "[7/9] Setting up ALB..." -ForegroundColor Yellow
 $LBName = "reposcope-alb"
+$SubnetList = $SubnetIds.Split(',')
 
-try {
-    $SubnetList = $SubnetIds.Split(',')
+# Check if ALB already exists
+$LBArn = aws elbv2 describe-load-balancers --names $LBName `
+    --query "LoadBalancers[0].LoadBalancerArn" --output text --region $AWSRegion 2>$null
+
+if ($LASTEXITCODE -eq 0 -and $LBArn -and $LBArn -ne "None") {
+    $LBDNS = aws elbv2 describe-load-balancers --load-balancer-arns $LBArn `
+        --query "LoadBalancers[0].DNSName" --output text --region $AWSRegion
+    Write-Host "  ALB exists: $LBDNS" -ForegroundColor Gray
+
+    $TargetGroupArn = aws elbv2 describe-target-groups --names "reposcope-tg" `
+        --query "TargetGroups[0].TargetGroupArn" --output text --region $AWSRegion 2>$null
+} else {
+    # Create ALB
     $LBArn = aws elbv2 create-load-balancer `
-        --name $LBName `
-        --subnets $SubnetList `
+        --name $LBName --subnets $SubnetList `
         --security-groups $SecurityGroupId `
-        --scheme internet-facing `
-        --type application `
-        --query "LoadBalancers[0].LoadBalancerArn" `
-        --output text `
-        --region $AWSRegion
-    
-    Write-Host "✅ Load balancer created" -ForegroundColor Green
-    
+        --scheme internet-facing --type application `
+        --query "LoadBalancers[0].LoadBalancerArn" --output text --region $AWSRegion
+
     # Create target group
     $TargetGroupArn = aws elbv2 create-target-group `
         --name "reposcope-tg" `
-        --protocol HTTP `
-        --port 8501 `
-        --vpc-id $VpcId `
-        --target-type ip `
-        --health-check-path "/_stcore/health" `
+        --protocol HTTP --port 3000 `
+        --vpc-id $VpcId --target-type ip `
+        --health-check-path "/" `
         --health-check-interval-seconds 30 `
         --health-check-timeout-seconds 5 `
         --healthy-threshold-count 2 `
         --unhealthy-threshold-count 3 `
-        --query "TargetGroups[0].TargetGroupArn" `
-        --output text `
-        --region $AWSRegion
-    
-    Write-Host "✅ Target group created" -ForegroundColor Green
-    
+        --query "TargetGroups[0].TargetGroupArn" --output text --region $AWSRegion
+
     # Create listener
-    aws elbv2 create-listener `
-        --load-balancer-arn $LBArn `
-        --protocol HTTP `
-        --port 80 `
+    aws elbv2 create-listener --load-balancer-arn $LBArn `
+        --protocol HTTP --port 80 `
         --default-actions "Type=forward,TargetGroupArn=$TargetGroupArn" `
-        --region $AWSRegion
-    
-    Write-Host "✅ Listener created" -ForegroundColor Green
-    
-    # Get load balancer DNS name
-    $LBDNS = aws elbv2 describe-load-balancers `
-        --load-balancer-arns $LBArn `
-        --query "LoadBalancers[0].DNSName" `
-        --output text `
-        --region $AWSRegion
-    
-} catch {
-    Write-Host "⚠️  Load balancer might already exist or creation failed" -ForegroundColor Yellow
-    Write-Host $_.Exception.Message -ForegroundColor Gray
-    
-    # Try to get existing LB
-    $LBArn = aws elbv2 describe-load-balancers `
-        --names $LBName `
-        --query "LoadBalancers[0].LoadBalancerArn" `
-        --output text `
-        --region $AWSRegion
-    
-    $TargetGroupArn = aws elbv2 describe-target-groups `
-        --names "reposcope-tg" `
-        --query "TargetGroups[0].TargetGroupArn" `
-        --output text `
-        --region $AWSRegion
-    
-    $LBDNS = aws elbv2 describe-load-balancers `
-        --load-balancer-arns $LBArn `
-        --query "LoadBalancers[0].DNSName" `
-        --output text `
-        --region $AWSRegion
+        --region $AWSRegion | Out-Null
+
+    $LBDNS = aws elbv2 describe-load-balancers --load-balancer-arns $LBArn `
+        --query "LoadBalancers[0].DNSName" --output text --region $AWSRegion
+    Write-Host "  ALB created: $LBDNS" -ForegroundColor Green
 }
 
-# Step 8: Create ECS service
+# ── Step 8: ECS Service ──────────────────────────────────────────────────────
 Write-Host ""
-Write-Host "🎯 Step 8: Creating ECS service..." -ForegroundColor Yellow
+Write-Host "[8/9] Creating ECS service..." -ForegroundColor Yellow
 
-$ServiceConfig = @"
+$ServiceJson = @"
 {
   "cluster": "$ClusterName",
   "serviceName": "$ServiceName",
@@ -221,8 +232,8 @@ $ServiceConfig = @"
   "loadBalancers": [
     {
       "targetGroupArn": "$TargetGroupArn",
-      "containerName": "reposcope",
-      "containerPort": 8501
+      "containerName": "frontend",
+      "containerPort": 3000
     }
   ],
   "desiredCount": 1,
@@ -235,88 +246,50 @@ $ServiceConfig = @"
       "assignPublicIp": "ENABLED"
     }
   },
-  "healthCheckGracePeriodSeconds": 60,
+  "healthCheckGracePeriodSeconds": 90,
   "schedulingStrategy": "REPLICA"
 }
 "@
 
-$ServiceConfig | Out-File -FilePath "aws/service-config.json" -Encoding UTF8
+$ServiceJson | Out-File -FilePath "$PSScriptRoot/service-config.json" -Encoding UTF8
 
-try {
-    aws ecs create-service --cli-input-json file://aws/service-config.json --region $AWSRegion
-    Write-Host "✅ ECS service created" -ForegroundColor Green
-} catch {
-    Write-Host "⚠️  Service might already exist, updating instead..." -ForegroundColor Yellow
-    aws ecs update-service --cluster $ClusterName --service $ServiceName --task-definition reposcope --desired-count 1 --region $AWSRegion
-    Write-Host "✅ ECS service updated" -ForegroundColor Green
+aws ecs create-service --cli-input-json "file://$PSScriptRoot/service-config.json" --region $AWSRegion 2>$null | Out-Null
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "  Service exists, forcing new deployment..." -ForegroundColor Yellow
+    aws ecs update-service --cluster $ClusterName --service $ServiceName `
+        --task-definition reposcope --desired-count 1 `
+        --force-new-deployment --region $AWSRegion | Out-Null
+    Write-Host "  ECS service updated" -ForegroundColor Green
+} else {
+    Write-Host "  ECS service created" -ForegroundColor Green
 }
 
-# Step 9: Configure Application Auto Scaling for scale-to-zero
+# ── Step 9: Auto Scaling ─────────────────────────────────────────────────────
 Write-Host ""
-Write-Host "📉 Step 9: Configuring Application Auto Scaling (scale-to-zero)..." -ForegroundColor Yellow
+Write-Host "[9/9] Configuring auto scaling..." -ForegroundColor Yellow
 
-# Register scalable target with min=0, max=3
 aws application-autoscaling register-scalable-target `
     --service-namespace ecs `
     --resource-id "service/$ClusterName/$ServiceName" `
     --scalable-dimension ecs:service:DesiredCount `
-    --min-capacity 0 `
-    --max-capacity 3 `
-    --region $AWSRegion
+    --min-capacity 0 --max-capacity 3 `
+    --region $AWSRegion 2>$null
 
-Write-Host "✅ Scalable target registered (min: 0, max: 3)" -ForegroundColor Green
+Write-Host "  Auto scaling: min=0, max=3" -ForegroundColor Green
 
-# Create scale-down policy (scale to 0 when no requests)
-$ScaleDownPolicy = @"
-{
-  "TargetValue": 0.0,
-  "PredefinedMetricSpecification": {
-    "PredefinedMetricType": "ALBRequestCountPerTarget",
-    "ResourceLabel": "$($LBArn.Split(':')[5])/$($TargetGroupArn.Split(':')[5])"
-  },
-  "ScaleInCooldown": 300,
-  "ScaleOutCooldown": 60
-}
-"@
-
-$ScaleDownPolicy | Out-File -FilePath "aws/scale-down-policy.json" -Encoding UTF8
-
-aws application-autoscaling put-scaling-policy `
-    --service-namespace ecs `
-    --resource-id "service/$ClusterName/$ServiceName" `
-    --scalable-dimension ecs:service:DesiredCount `
-    --policy-name "reposcope-scale-down" `
-    --policy-type "TargetTrackingScaling" `
-    --target-tracking-scaling-policy-configuration file://aws/scale-down-policy.json `
-    --region $AWSRegion
-
-Write-Host "✅ Auto-scaling policy created (scales to 0 when idle)" -ForegroundColor Green
-
-# Step 10: Summary
+# ── Summary ──────────────────────────────────────────────────────────────────
 Write-Host ""
-Write-Host "=" * 80 -ForegroundColor Cyan
-Write-Host "✅ DEPLOYMENT COMPLETE!" -ForegroundColor Green
-Write-Host "=" * 80 -ForegroundColor Cyan
+Write-Host "======================================================" -ForegroundColor Green
+Write-Host " Deployment Complete!" -ForegroundColor Green
+Write-Host "======================================================" -ForegroundColor Green
 Write-Host ""
-Write-Host "🌐 Access your application at: http://$LBDNS" -ForegroundColor Cyan
+Write-Host "  URL: http://$LBDNS" -ForegroundColor Cyan
 Write-Host ""
-Write-Host "📊 Key Details:" -ForegroundColor Yellow
-Write-Host "  - Cluster: $ClusterName" -ForegroundColor Gray
-Write-Host "  - Service: $ServiceName" -ForegroundColor Gray
-Write-Host "  - Task Definition: reposcope" -ForegroundColor Gray
-Write-Host "  - Auto-Scaling: Enabled (0-3 tasks)" -ForegroundColor Gray
-Write-Host "  - Load Balancer: $LBDNS" -ForegroundColor Gray
+Write-Host "  Architecture:" -ForegroundColor Gray
+Write-Host "    Internet -> ALB (:80) -> Frontend (:3000) -proxy-> Backend (:8000)" -ForegroundColor Gray
+Write-Host "    Both containers share localhost in the same Fargate task" -ForegroundColor Gray
 Write-Host ""
-Write-Host "💰 Cost Optimization:" -ForegroundColor Yellow
-Write-Host "  - Scales to ZERO tasks when idle (no requests)" -ForegroundColor Green
-Write-Host "  - Auto-scales up when traffic arrives" -ForegroundColor Green
-Write-Host "  - Cold start: ~30-60 seconds" -ForegroundColor Gray
-Write-Host ""
-Write-Host "🔧 Monitoring Commands:" -ForegroundColor Yellow
-Write-Host "  aws ecs describe-services --cluster $ClusterName --services $ServiceName --region $AWSRegion" -ForegroundColor Gray
-Write-Host "  aws ecs list-tasks --cluster $ClusterName --service-name $ServiceName --region $AWSRegion" -ForegroundColor Gray
-Write-Host "  aws logs tail /ecs/reposcope --follow --region $AWSRegion" -ForegroundColor Gray
-Write-Host ""
-Write-Host "🛑 To delete everything:" -ForegroundColor Yellow
-Write-Host "  .\aws\teardown-fargate.ps1 -AWSAccountId $AWSAccountId -AWSRegion $AWSRegion" -ForegroundColor Gray
+Write-Host "  Redeploy:  .\aws\deploy-fargate.ps1 -AWSAccountId $AWSAccountId" -ForegroundColor Gray
+Write-Host "  Tear down: .\aws\teardown-fargate.ps1 -AWSAccountId $AWSAccountId" -ForegroundColor Gray
+Write-Host "  Logs:      aws logs tail /ecs/reposcope --follow --region $AWSRegion" -ForegroundColor Gray
 Write-Host ""

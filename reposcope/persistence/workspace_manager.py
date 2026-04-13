@@ -112,13 +112,17 @@ class WorkspaceManager:
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         
-        cursor.execute('SELECT catalog_data FROM scans WHERE id = ?', (scan_id,))
+        cursor.execute('SELECT id, scan_type, created_at, catalog_data FROM scans WHERE id = ?', (scan_id,))
         row = cursor.fetchone()
         
         conn.close()
         
         if row:
-            return json.loads(row[0])
+            data = json.loads(row[3])
+            data['scan_id'] = row[0]
+            data['scan_type'] = row[1]
+            data['scan_date'] = row[2]
+            return data
         return None
     
     def get_latest_scan(self) -> Optional[Dict[str, Any]]:
@@ -126,18 +130,22 @@ class WorkspaceManager:
         Get the most recent scan.
         
         Returns:
-            Catalog data dictionary or None if no scans exist
+            Catalog data dictionary with scan metadata, or None if no scans exist
         """
         conn = sqlite3.connect(self.db_path)
         cursor = conn.cursor()
         
-        cursor.execute('SELECT catalog_data FROM scans WHERE is_latest = 1 LIMIT 1')
+        cursor.execute('SELECT id, scan_type, created_at, catalog_data FROM scans WHERE is_latest = 1 LIMIT 1')
         row = cursor.fetchone()
         
         conn.close()
         
         if row:
-            return json.loads(row[0])
+            data = json.loads(row[3])
+            data['scan_id'] = row[0]
+            data['scan_type'] = row[1]
+            data['scan_date'] = row[2]
+            return data
         return None
     
     def list_scans(self, limit: int = 50) -> List[Dict[str, Any]]:
@@ -168,13 +176,13 @@ class WorkspaceManager:
         scans = []
         for row in rows:
             scans.append({
-                'id': row[0],
+                'scan_id': row[0],
                 'name': row[1],
                 'scan_type': row[2],
                 'target': row[3],
-                'created_at': row[4],
+                'scan_date': row[4],
                 'updated_at': row[5],
-                'total_repos': row[6] or 0,
+                'total_repositories': row[6] or 0,
                 'is_latest': bool(row[7])
             })
         

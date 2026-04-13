@@ -1,0 +1,12 @@
+.git
+*.md
+frontend/node_modules
+frontend/.next
+__pycache__
+*.pyc
+*.egg-info
+.streamlit
+catalog.csv
+catalog.json
+catalog.xlsx
+catalog_dashboard.html

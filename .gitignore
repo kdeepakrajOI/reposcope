@@ -48,3 +48,20 @@ catalog.csv
 catalog.xlsx
 catalog_dashboard.html
 output/
+
+# Node.js / Next.js
+node_modules/
+.next/
+out/
+frontend/.next/
+frontend/node_modules/
+
+# Docker
+*.log
+
+# Database
+*.db
+
+# Environment
+.env
+.env.local

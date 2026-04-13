@@ -4,8 +4,8 @@ param(
     [Parameter(Mandatory=$true)]
     [string]$AWSAccountId,
     
-    [Parameter(Mandatory=$true)]
-    [string]$AWSRegion,
+    [Parameter(Mandatory=$false)]
+    [string]$AWSRegion = "us-east-1",
     
     [Parameter(Mandatory=$false)]
     [string]$ClusterName = "reposcope-cluster",
@@ -71,10 +71,12 @@ Write-Host "7️⃣ Deleting CloudWatch log group..." -ForegroundColor Yellow
 aws logs delete-log-group --log-group-name "/ecs/reposcope" --region $AWSRegion 2>$null
 Write-Host "✅ Log group deleted" -ForegroundColor Green
 
-# Step 8: Delete ECR repository (optional - uncomment if you want to delete images too)
-# Write-Host "8️⃣ Deleting ECR repository..." -ForegroundColor Yellow
-# aws ecr delete-repository --repository-name reposcope --force --region $AWSRegion 2>$null
-# Write-Host "✅ ECR repository deleted" -ForegroundColor Green
+# Step 8: Delete ECR repositories
+Write-Host "8. Deleting ECR repositories..." -ForegroundColor Yellow
+foreach ($repo in @("reposcope-frontend", "reposcope-backend")) {
+    aws ecr delete-repository --repository-name $repo --force --region $AWSRegion 2>$null
+}
+Write-Host "  ECR repositories deleted" -ForegroundColor Green
 
 Write-Host ""
 Write-Host "=" * 80 -ForegroundColor Red

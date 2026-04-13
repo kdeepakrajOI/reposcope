@@ -73,39 +73,52 @@ st.markdown("""
         max-width: 1400px;
     }
     
-    /* Sidebar - Properly readable */
+    /* Sidebar - Clean navigation WITHOUT ugly radio buttons */
     [data-testid="stSidebar"] {
         background: #2c3e50 !important;
     }
     [data-testid="stSidebar"] * {
         color: #ffffff !important;
     }
-    [data-testid="stSidebar"] .stRadio label {
-        color: #ffffff !important;
-        font-weight: 400 !important;
-        font-size: 15px !important;
-        padding: 0.8rem 1.2rem !important;
-        border-radius: 6px !important;
-        transition: all 0.2s ease !important;
-        letter-spacing: 0 !important;
-    }
-    [data-testid="stSidebar"] .stRadio label:hover {
-        background: rgba(255, 255, 255, 0.1) !important;
-    }
-    [data-testid="stSidebar"] .stRadio label span {
-        color: #ffffff !important;
+    
+    /* HIDE the pathetic radio button circles */
+    [data-testid="stSidebar"] input[type="radio"] {
+        display: none !important;
     }
     [data-testid="stSidebar"] [data-baseweb="radio"] > div:first-child {
-        background: white !important;
+        display: none !important;
+        width: 0 !important;
+        height: 0 !important;
+        margin: 0 !important;
+    }
+    
+    /* Clean navigation items */
+    [data-testid="stSidebar"] .stRadio label {
+        color: rgba(255, 255, 255, 0.85) !important;
+        font-weight: 400 !important;
+        font-size: 15px !important;
+        padding: 0.9rem 1.5rem !important;
+        padding-left: 1.5rem !important;
+        border-radius: 8px !important;
+        transition: all 0.2s ease !important;
+        cursor: pointer !important;
+        display: block !important;
+        margin: 0.25rem 0.5rem !important;
+    }
+    [data-testid="stSidebar"] .stRadio label:hover {
+        background: rgba(255, 255, 255, 0.12) !important;
+        color: #ffffff !important;
+    }
+    [data-testid="stSidebar"] .stRadio label span {
+        color: inherit !important;
     }
     [data-testid="stSidebar"] h1, [data-testid="stSidebar"] h2, [data-testid="stSidebar"] h3 {
-        color: #ffffff !important;
-        font-size: 14px !important;
+        color: rgba(255, 255, 255, 0.5) !important;
+        font-size: 11px !important;
         font-weight: 600 !important;
-        padding: 1.5rem 1.2rem 1rem 1.2rem !important;
-        letter-spacing: 0.05em !important;
+        padding: 1.5rem 1.5rem 0.5rem 1.5rem !important;
+        letter-spacing: 0.1em !important;
         text-transform: uppercase !important;
-        opacity: 0.7 !important;
     }
     
     /* Cards and containers */

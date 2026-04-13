@@ -110,13 +110,18 @@ class GitHubClient:
             
         Returns:
             Repository object or None
+            
+        Raises:
+            GithubException: Re-raised so callers can see the actual error
         """
         try:
             repo = self.github.get_repo(full_name)
+            # Force a request to validate the repo exists (lazy loading)
+            _ = repo.full_name
             return repo
         except GithubException as e:
-            print(f"❌ Error accessing repository {full_name}: {e}")
-            return None
+            print(f"❌ Error accessing repository {full_name}: {e.status} {e.data}")
+            raise
     
     def get_file_content(self, repo: Repository, path: str, ref: str = 'main') -> Optional[str]:
         """

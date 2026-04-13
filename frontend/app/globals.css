@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@keyframes indeterminate {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+.animate-indeterminate {
+  animation: indeterminate 1.5s ease-in-out infinite;
+}
+
+:root {
+  /* One Identity Brand Colors */
+  --oi-dark-blue: #1b3a5c;
+  --oi-medium-blue: #29629a;
+  --oi-sky-blue: #3498db;
+  --oi-light-blue: #5dade2;
+  --oi-pale-blue: #aed6f1;
+  --oi-body-text: #333333;
+  
+  --background: #f8fafc;
+  --foreground: var(--oi-body-text);
+  --primary: var(--oi-dark-blue);
+  --secondary: var(--oi-medium-blue);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-secondary: var(--secondary);
+  --color-oi-dark-blue: #1b3a5c;
+  --color-oi-medium-blue: #29629a;
+  --color-oi-sky-blue: #3498db;
+  --color-oi-light-blue: #5dade2;
+  --color-oi-pale-blue: #aed6f1;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "Menlo", "Monaco", "Courier New", monospace;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}

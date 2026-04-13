@@ -2,33 +2,35 @@
   "family": "reposcope",
   "networkMode": "awsvpc",
   "requiresCompatibilities": ["FARGATE"],
-  "cpu": "512",
-  "memory": "1024",
+  "cpu": "1024",
+  "memory": "2048",
   "executionRoleArn": "arn:aws:iam::${AWS_ACCOUNT_ID}:role/ecsTaskExecutionRole",
   "taskRoleArn": "arn:aws:iam::${AWS_ACCOUNT_ID}:role/ecsTaskRole",
   "containerDefinitions": [
     {
-      "name": "reposcope",
-      "image": "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/reposcope:latest",
+      "name": "frontend",
+      "image": "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/reposcope-frontend:latest",
       "portMappings": [
         {
-          "containerPort": 8501,
+          "containerPort": 3000,
           "protocol": "tcp"
         }
       ],
       "essential": true,
       "environment": [
         {
-          "name": "STREAMLIT_SERVER_PORT",
-          "value": "8501"
+          "name": "API_URL",
+          "value": "http://localhost:8000"
         },
         {
-          "name": "STREAMLIT_SERVER_ADDRESS",
-          "value": "0.0.0.0"
-        },
+          "name": "NODE_ENV",
+          "value": "production"
+        }
+      ],
+      "dependsOn": [
         {
-          "name": "STREAMLIT_SERVER_HEADLESS",
-          "value": "true"
+          "containerName": "backend",
+          "condition": "HEALTHY"
         }
       ],
       "logConfiguration": {
@@ -36,15 +38,47 @@
         "options": {
           "awslogs-group": "/ecs/reposcope",
           "awslogs-region": "${AWS_REGION}",
-          "awslogs-stream-prefix": "ecs"
+          "awslogs-stream-prefix": "frontend"
         }
       },
       "healthCheck": {
-        "command": ["CMD-SHELL", "curl -f http://localhost:8501/_stcore/health || exit 1"],
+        "command": ["CMD-SHELL", "node -e \"const http=require('http');const r=http.get('http://localhost:3000/',res=>{process.exit(res.statusCode===200?0:1)});r.on('error',()=>process.exit(1));r.setTimeout(3000,()=>{r.destroy();process.exit(1)})\""],
+        "interval": 30,
+        "timeout": 5,
+        "retries": 5,
+        "startPeriod": 60
+      }
+    },
+    {
+      "name": "backend",
+      "image": "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com/reposcope-backend:latest",
+      "portMappings": [
+        {
+          "containerPort": 8000,
+          "protocol": "tcp"
+        }
+      ],
+      "essential": true,
+      "environment": [
+        {
+          "name": "GITHUB_TOKEN",
+          "value": "${GITHUB_TOKEN}"
+        }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/reposcope",
+          "awslogs-region": "${AWS_REGION}",
+          "awslogs-stream-prefix": "backend"
+        }
+      },
+      "healthCheck": {
+        "command": ["CMD-SHELL", "curl -f http://localhost:8000/ || exit 1"],
         "interval": 30,
         "timeout": 5,
         "retries": 3,
-        "startPeriod": 60
+        "startPeriod": 15
       }
     }
   ]
